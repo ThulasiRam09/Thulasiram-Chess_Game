@@ -26,6 +26,10 @@
 
 **Play Live:** [https://thulasiram-chess-game.onrender.com](https://thulasiram-chess-game.onrender.com)
 
+<br/>
+
+<img src="./docs/hero-3d-chess.jpg" width="100%" alt="CHESS ARENA 3D Glassmorphism Chessboard" style="border-radius: 16px;" />
+
 </div>
 
 ---
@@ -78,6 +82,14 @@
     </td>
   </tr>
 </table>
+
+---
+
+## ⚔️ Real-Time Multiplayer & AI Showcase
+
+<p align="center">
+  <img src="./docs/pieces-3d-duel.jpg" width="100%" alt="3D Chess Knight vs King Neon Duel" />
+</p>
 
 ---
 
