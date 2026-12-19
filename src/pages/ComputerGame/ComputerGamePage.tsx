@@ -8,6 +8,7 @@ import {
   Flag,
   Handshake,
   Play,
+  Redo2,
   RefreshCw,
   RotateCcw,
   Shuffle,
@@ -66,6 +67,8 @@ export const ComputerGamePage: React.FC = () => {
   const [orientation, setOrientation] = useState<PlayerSide>('white');
   const [fen, setFen] = useState<string>(chessRef.current.fen());
   const [moveHistory, setMoveHistory] = useState<MoveRecord[]>([]);
+  const [redoStack, setRedoStack] = useState<MoveRecord[][]>([]);
+  const [undosLeft, setUndosLeft] = useState<number>(3);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
   const [aiThinking, setAiThinking] = useState(false);
 
@@ -252,6 +255,8 @@ export const ComputerGamePage: React.FC = () => {
     setOrientation(resolvedSide);
     setFen(fresh.fen());
     setMoveHistory([]);
+    setRedoStack([]);
+    setUndosLeft(3);
     setLastMove(null);
     setAiThinking(false);
     setWhiteTimeMs(initialMs);
@@ -329,6 +334,7 @@ export const ComputerGamePage: React.FC = () => {
       setFen(c.fen());
       setLastMove({ from: move.from, to: move.to });
       setMoveHistory(updatedMoves);
+      setRedoStack([]);
 
       const ended = evaluateGameStatus(updatedMoves);
       if (!ended) {
@@ -343,6 +349,10 @@ export const ComputerGamePage: React.FC = () => {
   const handleUndoMove = () => {
     if (!isMatchActive || aiThinking) return;
     if (moveHistory.length < 1) return;
+    if (undosLeft <= 0) {
+      showToast('No undos left for this match.', 'error', 'Each player gets up to 3 undos per match.');
+      return;
+    }
 
     const c = chessRef.current;
     // Undo back to player's turn (usually 2 plies: AI's reply + player's last move)
@@ -357,12 +367,60 @@ export const ComputerGamePage: React.FC = () => {
     }
 
     if (popped > 0) {
+      const undonePlies = moveHistory.slice(moveHistory.length - popped);
       const updated = moveHistory.slice(0, moveHistory.length - popped);
       const prevLast = updated[updated.length - 1];
+      const nextUndos = Math.max(0, undosLeft - 1);
+      setRedoStack((prev) => [...prev, undonePlies]);
+      setUndosLeft(nextUndos);
       setMoveHistory(updated);
       setFen(c.fen());
       setLastMove(prevLast ? { from: prevLast.from, to: prevLast.to } : null);
       soundManager.playMove();
+      showToast(
+        'Move undone',
+        'info',
+        nextUndos === 1 ? '1 undo remaining in this match.' : `${nextUndos} undos remaining in this match.`
+      );
+    }
+  };
+
+  const handleRedoMove = () => {
+    if (!isMatchActive || aiThinking) return;
+    if (redoStack.length === 0) return;
+
+    const c = chessRef.current;
+    const batch = redoStack[redoStack.length - 1];
+    const applied: MoveRecord[] = [];
+
+    for (const m of batch) {
+      try {
+        const res = c.move(m.san);
+        if (res) {
+          applied.push({
+            moveNumber: moveHistory.length + applied.length + 1,
+            from: res.from,
+            to: res.to,
+            san: res.san,
+            fen: c.fen(),
+            color: res.color,
+          });
+        }
+      } catch {
+        break;
+      }
+    }
+
+    if (applied.length > 0) {
+      const updatedMoves = [...moveHistory, ...applied];
+      const latest = applied[applied.length - 1];
+      setRedoStack((prev) => prev.slice(0, prev.length - 1));
+      setMoveHistory(updatedMoves);
+      setFen(c.fen());
+      setLastMove({ from: latest.from, to: latest.to });
+      if (c.inCheck()) soundManager.playCheck();
+      else soundManager.playMove();
+      evaluateGameStatus(updatedMoves);
     }
   };
 
@@ -674,11 +732,22 @@ export const ComputerGamePage: React.FC = () => {
               <GlassButton
                 variant="secondary"
                 size="sm"
-                disabled={!isMatchActive || aiThinking || moveHistory.length === 0}
+                disabled={!isMatchActive || aiThinking || moveHistory.length === 0 || undosLeft <= 0}
                 icon={<Undo2 className="w-3.5 h-3.5" />}
                 onClick={handleUndoMove}
+                title={undosLeft > 0 ? `${undosLeft} undos left in this match` : 'No undos left'}
               >
-                Undo Move
+                Undo ({undosLeft})
+              </GlassButton>
+              <GlassButton
+                variant="secondary"
+                size="sm"
+                disabled={!isMatchActive || aiThinking || redoStack.length === 0}
+                icon={<Redo2 className="w-3.5 h-3.5" />}
+                onClick={handleRedoMove}
+                title="Redo undone move"
+              >
+                Redo
               </GlassButton>
               <GlassButton
                 variant="secondary"
