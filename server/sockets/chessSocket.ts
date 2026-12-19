@@ -218,6 +218,34 @@ export function registerChessSockets(io: Server): void {
       }
     );
 
+    socket.on(
+      'game:undo',
+      (payload: { roomCode: string }, ack?: (res: unknown) => void) => {
+        const result = roomService.undoMove({
+          roomCode: payload?.roomCode || '',
+          socketId: socket.id,
+        });
+
+        if (!result.ok || !result.room) {
+          ack?.({ ok: false, error: result.error || 'Could not undo move' });
+          return;
+        }
+
+        const serialized = roomService.serializeRoom(result.room);
+        io.to(result.room.roomCode).emit('game:state', serialized);
+        socket.to(result.room.roomCode).emit('game:undone', {
+          side: result.side,
+          undosRemaining: result.undosRemaining,
+        });
+        ack?.({
+          ok: true,
+          undosRemaining: result.undosRemaining,
+          pliesUndone: result.pliesUndone,
+          state: serialized,
+        });
+      }
+    );
+
     socket.on('game:resign', async (payload: { roomCode: string }) => {
       const room = roomService.getRoomByCode(payload?.roomCode || '');
       if (!room || room.status !== 'active') return;

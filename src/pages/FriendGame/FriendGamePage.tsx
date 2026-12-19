@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Send,
   Shuffle,
+  Undo2,
   UserPlus,
   Users,
   Volume2,
@@ -230,6 +231,14 @@ export const FriendGamePage: React.FC = () => {
       showToast('Draw offer was declined.', 'info');
     };
 
+    const onGameUndone = ({ side, undosRemaining }: { side: PlayerSide; undosRemaining: number }) => {
+      showToast(
+        `Opponent (${side}) undid a move.`,
+        'info',
+        `Opponent has ${undosRemaining} ${undosRemaining === 1 ? 'undo' : 'undos'} remaining.`
+      );
+    };
+
     const onRematchOffered = () => {
       showToast('Opponent wants a rematch!', 'info', 'Click Accept Rematch in the result dialog.');
     };
@@ -271,6 +280,7 @@ export const FriendGamePage: React.FC = () => {
     socket.on('game:over', onGameOver);
     socket.on('game:draw_offered', onDrawOffered);
     socket.on('game:draw_declined', onDrawDeclined);
+    socket.on('game:undone', onGameUndone);
     socket.on('game:rematch_offered', onRematchOffered);
     socket.on('game:rematch_started', onRematchStarted);
     socket.on('chat:message', onChatMessage);
@@ -285,6 +295,7 @@ export const FriendGamePage: React.FC = () => {
       socket.off('game:over', onGameOver);
       socket.off('game:draw_offered', onDrawOffered);
       socket.off('game:draw_declined', onDrawDeclined);
+      socket.off('game:undone', onGameUndone);
       socket.off('game:rematch_offered', onRematchOffered);
       socket.off('game:rematch_started', onRematchStarted);
       socket.off('chat:message', onChatMessage);
@@ -827,6 +838,34 @@ export const FriendGamePage: React.FC = () => {
       ? 'Accept Rematch'
       : 'Offer Rematch';
 
+  const mySeat = mySide === 'white' ? roomState.white : roomState.black;
+  const myUndosLeft = mySeat?.undosRemaining ?? 3;
+  const canUndoNow =
+    roomState.status === 'active' &&
+    myUndosLeft > 0 &&
+    roomState.moveHistory.length > 0 &&
+    (roomState.turn !== mySide || roomState.moveHistory.length >= 2);
+
+  const handleUndoClick = () => {
+    if (!canUndoNow) return;
+    getSocket().emit(
+      'game:undo',
+      { roomCode: roomState.roomCode },
+      (res: { ok: boolean; error?: string; undosRemaining?: number }) => {
+        if (!res?.ok) {
+          showToast(res?.error || 'Could not undo move', 'error');
+        } else {
+          const left = res.undosRemaining ?? 0;
+          showToast(
+            'Move undone',
+            'info',
+            left === 1 ? '1 undo remaining in this match.' : `${left} undos remaining in this match.`
+          );
+        }
+      }
+    );
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
       {/* Connection Interrupted Banner */}
@@ -873,6 +912,16 @@ export const FriendGamePage: React.FC = () => {
           {/* Bottom Controls Bar */}
           <GlassCard className="p-3.5 flex flex-wrap items-center justify-between gap-2.5 border border-white/10">
             <div className="flex flex-wrap items-center gap-2">
+              <GlassButton
+                variant="secondary"
+                size="sm"
+                disabled={!canUndoNow}
+                icon={<Undo2 className="w-3.5 h-3.5" />}
+                onClick={handleUndoClick}
+                title={myUndosLeft > 0 ? `${myUndosLeft} undos left in this match` : 'No undos left'}
+              >
+                Undo ({myUndosLeft})
+              </GlassButton>
               <GlassButton
                 variant="danger"
                 size="sm"

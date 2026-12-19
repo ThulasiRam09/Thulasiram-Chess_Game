@@ -114,6 +114,7 @@ export interface RoomPlayerInfo {
   rating: number;
   profilePicture: string;
   connected: boolean;
+  undosRemaining?: number;
 }
 
 export interface MultiplayerGameState {

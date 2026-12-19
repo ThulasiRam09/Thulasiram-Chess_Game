@@ -19,6 +19,7 @@ export interface PlayerSeat {
   rating: number;
   profilePicture: string;
   connected: boolean;
+  undosRemaining: number;
 }
 
 export interface RoomMove {
@@ -140,6 +141,7 @@ class RoomService {
       rating: params.rating,
       profilePicture: params.profilePicture,
       connected: true,
+      undosRemaining: 3,
     };
 
     const gameId = await createGameRecord({
@@ -284,6 +286,7 @@ class RoomService {
       rating: params.rating,
       profilePicture: params.profilePicture,
       connected: true,
+      undosRemaining: 3,
     };
 
     const assignedColor: 'white' | 'black' = room.white ? 'black' : 'white';
@@ -521,10 +524,79 @@ class RoomService {
     return msg;
   }
 
+  undoMove(params: {
+    roomCode: string;
+    socketId: string;
+  }): {
+    ok: boolean;
+    error?: string;
+    room?: GameRoom;
+    side?: 'white' | 'black';
+    undosRemaining?: number;
+    pliesUndone?: number;
+  } {
+    const room = this.rooms.get(params.roomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Room not found' };
+    if (room.status !== 'active') return { ok: false, error: 'Game is not active' };
+
+    const side = this.getPlayerSide(room, params.socketId);
+    if (!side) return { ok: false, error: 'You are not a player in this room' };
+
+    const seat = side === 'white' ? room.white : room.black;
+    if (!seat) return { ok: false, error: 'Player seat not found' };
+
+    if (seat.undosRemaining <= 0) {
+      return { ok: false, error: 'No undos left for this match (limit: 3 per player).' };
+    }
+
+    if (room.moveHistory.length === 0) {
+      return { ok: false, error: 'No moves to undo yet.' };
+    }
+
+    const turnSide: 'white' | 'black' = room.chess.turn() === 'w' ? 'white' : 'black';
+    let pliesToUndo = 0;
+
+    if (turnSide !== side) {
+      // Opponent hasn't replied yet: undo requester's single last move
+      pliesToUndo = 1;
+    } else if (room.moveHistory.length >= 2) {
+      // Opponent already replied: undo opponent's reply + requester's move
+      pliesToUndo = 2;
+    } else {
+      return { ok: false, error: 'You have not made a move to undo yet.' };
+    }
+
+    let actuallyUndone = 0;
+    for (let i = 0; i < pliesToUndo; i++) {
+      const popped = room.chess.undo();
+      if (!popped) break;
+      room.moveHistory.pop();
+      actuallyUndone += 1;
+    }
+
+    if (actuallyUndone === 0) {
+      return { ok: false, error: 'Could not undo move.' };
+    }
+
+    seat.undosRemaining -= 1;
+    room.drawOfferFrom = null;
+    room.lastTurnStartedAt = Date.now();
+
+    return {
+      ok: true,
+      room,
+      side,
+      undosRemaining: seat.undosRemaining,
+      pliesUndone: actuallyUndone,
+    };
+  }
+
   async startRematch(room: GameRoom): Promise<GameRoom> {
-    // Swap white and black seats for fair rematch
+    // Swap white and black seats for fair rematch and reset undos to 3 each
     const prevWhite = room.white;
     const prevBlack = room.black;
+    if (prevWhite) prevWhite.undosRemaining = 3;
+    if (prevBlack) prevBlack.undosRemaining = 3;
     room.white = prevBlack;
     room.black = prevWhite;
     room.chess = new Chess();
@@ -592,6 +664,7 @@ class RoomService {
             rating: room.white.rating,
             profilePicture: room.white.profilePicture,
             connected: room.white.connected,
+            undosRemaining: room.white.undosRemaining,
           }
         : null,
       black: room.black
@@ -600,6 +673,7 @@ class RoomService {
             rating: room.black.rating,
             profilePicture: room.black.profilePicture,
             connected: room.black.connected,
+            undosRemaining: room.black.undosRemaining,
           }
         : null,
       moveHistory: room.moveHistory,
