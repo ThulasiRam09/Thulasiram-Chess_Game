@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: Thulasiram-Chess_Game
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build:all
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.1
+      - key: JWT_SECRET
+        generateValue: true

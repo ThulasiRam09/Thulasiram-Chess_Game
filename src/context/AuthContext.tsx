@@ -1,0 +1,102 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api } from '../services/api';
+import { refreshSocketAuth } from '../services/socket';
+import type { UserProfile } from '../types/chess';
+
+interface AuthContextValue {
+  user: UserProfile | null;
+  loading: boolean;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<UserProfile>;
+  register: (payload: {
+    username: string;
+    email: string;
+    password: string;
+    profilePicture?: string;
+  }) => Promise<UserProfile>;
+  logout: () => void;
+  refreshUser: () => Promise<void>;
+  setUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refreshUser = useCallback(async () => {
+    const token = localStorage.getItem('chess_arena_token');
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await api.me();
+      setUser(res.user);
+    } catch {
+      localStorage.removeItem('chess_arena_token');
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await api.login({ email, password });
+    localStorage.setItem('chess_arena_token', res.token);
+    setUser(res.user);
+    refreshSocketAuth();
+    return res.user;
+  }, []);
+
+  const register = useCallback(
+    async (payload: {
+      username: string;
+      email: string;
+      password: string;
+      profilePicture?: string;
+    }) => {
+      const res = await api.register(payload);
+      localStorage.setItem('chess_arena_token', res.token);
+      setUser(res.user);
+      refreshSocketAuth();
+      return res.user;
+    },
+    []
+  );
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('chess_arena_token');
+    setUser(null);
+    refreshSocketAuth();
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        isAuthenticated: Boolean(user),
+        login,
+        register,
+        logout,
+        refreshUser,
+        setUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
