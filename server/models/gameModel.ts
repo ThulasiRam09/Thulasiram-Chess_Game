@@ -142,6 +142,8 @@ export async function saveChatMessageRecord(params: {
 export async function getGameDetailsById(gameId: string) {
   const game = await db.queryOne<{
     id: string;
+    white_player_id: string | null;
+    black_player_id: string | null;
     white_name: string;
     black_name: string;
     game_mode: string;
@@ -173,6 +175,8 @@ export async function getGameDetailsById(gameId: string) {
 
   return {
     id: game.id,
+    whitePlayerId: game.white_player_id,
+    blackPlayerId: game.black_player_id,
     whiteName: game.white_name,
     blackName: game.black_name,
     gameMode: game.game_mode,

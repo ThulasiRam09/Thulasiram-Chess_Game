@@ -138,14 +138,31 @@ export async function checkRoom(req: Request, res: Response, next: NextFunction)
   }
 }
 
-export async function getGameById(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getGameById(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
+    if (!req.user) {
+      throw new ApiError(401, 'Authentication required to view match history');
+    }
+
     const gameId = String(req.params.gameId || '').trim();
     const game = await getGameDetailsById(gameId);
     if (!game) {
       throw new ApiError(404, 'Game not found');
     }
-    res.json({ game });
+
+    // Strict ownership check: only participants in this match can view its details & replay
+    const isParticipant =
+      game.whitePlayerId === req.user.userId || game.blackPlayerId === req.user.userId;
+    if (!isParticipant) {
+      throw new ApiError(403, 'You do not have permission to view another player\'s match details');
+    }
+
+    const { whitePlayerId: _w, blackPlayerId: _b, ...safeGame } = game;
+    res.json({ game: safeGame });
   } catch (err) {
     next(err);
   }

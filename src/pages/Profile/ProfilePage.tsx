@@ -64,12 +64,18 @@ export const ProfilePage: React.FC = () => {
   const [replay, setReplay] = useState<ReplayState | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !authUser?.id) {
+      setProfile(null);
+      setHistory([]);
+      setReplay(null);
+      setEditing(false);
       setLoading(false);
       return;
     }
 
     let active = true;
+    setLoading(true);
+    setReplay(null);
     api
       .getProfile()
       .then((res) => {
@@ -90,7 +96,7 @@ export const ProfilePage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, showToast]);
+  }, [isAuthenticated, authUser?.id, showToast]);
 
   const filteredHistory = useMemo(() => {
     return history.filter((item) => {
