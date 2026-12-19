@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { LogIn, Lock, Mail, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Eye, EyeOff, Lock, LogIn, Mail, Sparkles, X } from 'lucide-react';
 import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
 import { useAuth } from '../../context/AuthContext';
@@ -12,8 +12,15 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const { showToast } = useToast();
 
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState(
+    () => localStorage.getItem('chess_arena_remember_user') || ''
+  );
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(
+    () => Boolean(localStorage.getItem('chess_arena_remember_user'))
+  );
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,9 +28,9 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Please enter a valid email address.');
+    const clean = identifier.trim();
+    if (!clean) {
+      setError('Please enter your email address or username.');
       return;
     }
     if (!password) {
@@ -33,7 +40,12 @@ export const LoginPage: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const user = await login(cleanEmail, password);
+      const user = await login(clean, password, rememberMe);
+      if (rememberMe) {
+        localStorage.setItem('chess_arena_remember_user', clean);
+      } else {
+        localStorage.removeItem('chess_arena_remember_user');
+      }
       showToast(`Welcome back, ${user.username}!`, 'success');
       navigate('/profile');
     } catch (err) {
@@ -58,27 +70,27 @@ export const LoginPage: React.FC = () => {
               </div>
               <h1 className="text-2xl font-bold text-white">Welcome Back</h1>
               <p className="text-xs sm:text-sm text-slate-400">
-                Sign in to sync your rating, stats, and match history.
+                Sign in to sync your rating, custom themes, and match history.
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label
-                  htmlFor="login-email"
+                  htmlFor="login-identifier"
                   className="text-xs font-semibold text-slate-300 block mb-1.5"
                 >
-                  Email Address
+                  Email or Username
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    id="login-identifier"
+                    type="text"
+                    autoComplete="username"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="you@example.com or username"
                     required
                     className="glass-input w-full rounded-xl pl-10 pr-4 py-2.5 text-sm"
                   />
@@ -96,15 +108,42 @@ export const LoginPage: React.FC = () => {
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="login-password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
                     required
-                    className="glass-input w-full rounded-xl pl-10 pr-4 py-2.5 text-sm"
+                    className="glass-input w-full rounded-xl pl-10 pr-10 py-2.5 text-sm"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="accent-violet-500 rounded"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(true)}
+                  className="text-cyan-300 hover:text-cyan-200 font-medium"
+                >
+                  Forgot password?
+                </button>
               </div>
 
               {error && (
@@ -121,7 +160,7 @@ export const LoginPage: React.FC = () => {
                 disabled={submitting}
                 icon={<LogIn className="w-4 h-4" />}
               >
-                {submitting ? 'Signing In...' : 'Sign In'}
+                {submitting ? 'Signing In...' : 'Login'}
               </GlassButton>
             </form>
 
@@ -132,7 +171,7 @@ export const LoginPage: React.FC = () => {
                   to="/register"
                   className="text-cyan-300 hover:text-cyan-200 font-semibold"
                 >
-                  Create an account
+                  Sign Up
                 </Link>
               </p>
               <Link
@@ -140,12 +179,54 @@ export const LoginPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5 text-violet-300" />
-                Continue as Guest instead
+                Continue as Guest
               </Link>
             </div>
           </div>
         </GlassCard>
       </motion.div>
+
+      <AnimatePresence>
+        {forgotOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4"
+            onClick={() => setForgotOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel rounded-3xl p-6 max-w-sm w-full border border-white/15 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-white">Password Recovery</h2>
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(false)}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Password reset emails require an SMTP email provider configured in your server environment. In the meantime, you can continue playing as a guest or create a new account.
+              </p>
+              <GlassButton
+                variant="primary"
+                size="sm"
+                className="w-full"
+                onClick={() => setForgotOpen(false)}
+              >
+                Got It
+              </GlassButton>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

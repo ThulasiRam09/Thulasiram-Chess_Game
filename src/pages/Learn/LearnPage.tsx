@@ -17,7 +17,41 @@ interface Lesson {
   prompt: string;
 }
 
+const DAILY_PUZZLES: Lesson[] = [
+  {
+    id: 'daily-1',
+    title: 'Daily Challenge: Back-Rank Strike',
+    category: 'Daily Puzzle',
+    summary:
+      'Black’s king is trapped behind its own pawns on g8. Find the forcing checkmate in one move!',
+    keyPoints: ['Look at the open e-file leading straight to the 8th rank.', 'Verify no piece can block or capture your queen.'],
+    fen: '6k1/5ppp/8/8/8/8/4Q3/4R1K1 w - - 0 1',
+    prompt: 'White to move: deliver checkmate in 1 move!',
+  },
+  {
+    id: 'daily-2',
+    title: 'Daily Challenge: Rook Lift Mate',
+    category: 'Daily Puzzle',
+    summary:
+      'White’s king cuts off the escape squares on f6 and f7. Deliver a decisive checkmate on the back rank.',
+    keyPoints: ['Keep the opponent’s king boxed on the h-file.', 'Deliver check with the rook along the 8th rank.'],
+    fen: '7k/5K2/8/8/8/8/8/6R1 w - - 0 1',
+    prompt: 'White to move: find mate in 1 move (Hint: g1→g8 or g1→h1)!',
+  },
+  {
+    id: 'daily-3',
+    title: 'Daily Challenge: Queen’s Final Blow',
+    category: 'Daily Puzzle',
+    summary:
+      'White’s queen and king dominate the corner. Avoid stalemate and finish with checkmate in one move.',
+    keyPoints: ['Checkmate requires attacking the king directly.', 'Moving to g6 would stalemate—strike on g7 or f8 instead.'],
+    fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1',
+    prompt: 'White to move: deliver checkmate in 1 move without stalemating!',
+  },
+];
+
 const LESSONS: Lesson[] = [
+  DAILY_PUZZLES[Math.floor(Date.now() / 86400000) % DAILY_PUZZLES.length],
   {
     id: 'basics',
     title: '1. Chess Basics',

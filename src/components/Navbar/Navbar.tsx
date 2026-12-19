@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
+import { useExitGuard } from '../../context/ExitGuardContext';
 import { getAvatarPreset } from '../../utils/chessHelpers';
 
 const NAV_LINKS = [
@@ -30,8 +31,17 @@ const NAV_LINKS = [
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const { soundEnabled, toggleSound, setIsSettingsOpen } = useSettings();
+  const { safeNavigate, isActiveGame } = useExitGuard();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+
+  const handleNavClick = (e: React.MouseEvent, to: string) => {
+    if (isActiveGame) {
+      e.preventDefault();
+      setMobileOpen(false);
+      safeNavigate(to);
+    }
+  };
 
   const avatar = getAvatarPreset(user?.profilePicture);
 
@@ -39,7 +49,7 @@ export const Navbar: React.FC = () => {
     <header className="sticky top-0 z-50 px-3 sm:px-6 pt-3">
       <nav className="max-w-7xl mx-auto glass-panel rounded-2xl px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
         {/* Left: Logo + Knight Icon */}
-        <Link to="/" className="flex items-center gap-3 group shrink-0">
+        <Link to="/" onClick={(e) => handleNavClick(e, '/')} className="flex items-center gap-3 group shrink-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 via-indigo-500 to-cyan-400 p-[1px] shadow-[0_0_20px_rgba(139,92,246,0.35)] group-hover:scale-105 transition-transform">
             <div className="w-full h-full rounded-[11px] bg-[#0B1020] flex items-center justify-center text-xl">
               <span className="bg-gradient-to-br from-cyan-300 to-violet-400 bg-clip-text text-transparent">
@@ -66,6 +76,7 @@ export const Navbar: React.FC = () => {
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
+                onClick={(e) => handleNavClick(e, item.to)}
                 className={({ isActive }) =>
                   `flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
                     isActive
@@ -183,7 +194,10 @@ export const Navbar: React.FC = () => {
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={(e) => {
+                    setMobileOpen(false);
+                    handleNavClick(e, item.to);
+                  }}
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       isActive
@@ -203,7 +217,10 @@ export const Navbar: React.FC = () => {
                 <>
                   <Link
                     to="/profile"
-                    onClick={() => setMobileOpen(false)}
+                    onClick={(e) => {
+                      setMobileOpen(false);
+                      handleNavClick(e, '/profile');
+                    }}
                     className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/[0.05] text-sm font-semibold text-white"
                   >
                     <span className="flex items-center gap-2">
@@ -229,14 +246,20 @@ export const Navbar: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <Link
                     to="/login"
-                    onClick={() => setMobileOpen(false)}
+                    onClick={(e) => {
+                      setMobileOpen(false);
+                      handleNavClick(e, '/login');
+                    }}
                     className="text-center py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-sm font-semibold text-white"
                   >
                     Login
                   </Link>
                   <Link
                     to="/register"
-                    onClick={() => setMobileOpen(false)}
+                    onClick={(e) => {
+                      setMobileOpen(false);
+                      handleNavClick(e, '/register');
+                    }}
                     className="text-center py-2.5 rounded-xl btn-primary-glow text-sm font-semibold text-white"
                   >
                     Sign Up

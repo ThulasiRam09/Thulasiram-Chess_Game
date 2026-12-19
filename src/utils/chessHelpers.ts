@@ -1,5 +1,11 @@
 import { Chess } from 'chess.js';
-import type { BoardThemeId, DifficultyLevel, TimeControlKey } from '../types/chess';
+import type {
+  BoardThemeId,
+  CustomThemeColors,
+  DifficultyLevel,
+  PieceThemeId,
+  TimeControlKey,
+} from '../types/chess';
 
 export const PIECE_VALUES: Record<string, number> = {
   p: 1,
@@ -127,6 +133,7 @@ export const DIFFICULTY_META: Record<
 export interface BoardTheme {
   id: BoardThemeId;
   name: string;
+  subtitle: string;
   lightSquare: string;
   darkSquare: string;
   coordOnLight: string;
@@ -136,52 +143,222 @@ export interface BoardTheme {
   ringGlow: string;
 }
 
-export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
-  sapphire: {
-    id: 'sapphire',
-    name: 'Astral Sapphire',
-    lightSquare: '#DCE7F7',
-    darkSquare: '#394B7A',
-    coordOnLight: '#334155',
-    coordOnDark: '#CBD5E1',
-    lastMoveOverlay: 'rgba(56, 189, 248, 0.38)',
-    selectedOverlay: 'rgba(139, 92, 246, 0.52)',
-    ringGlow: '0 0 42px rgba(56, 189, 248, 0.16), 0 0 80px rgba(139, 92, 246, 0.14)',
+export const BOARD_THEMES: Record<Exclude<BoardThemeId, 'custom'>, BoardTheme> = {
+  classic: {
+    id: 'classic',
+    name: 'Classic',
+    subtitle: 'Ivory & dark brown',
+    lightSquare: '#F0DFC2',
+    darkSquare: '#6E4731',
+    coordOnLight: '#5C3A26',
+    coordOnDark: '#F0DFC2',
+    lastMoveOverlay: 'rgba(250, 204, 21, 0.36)',
+    selectedOverlay: 'rgba(139, 92, 246, 0.45)',
+    ringGlow: '0 0 42px rgba(217, 155, 82, 0.18), 0 0 70px rgba(139, 92, 246, 0.1)',
+  },
+  ocean: {
+    id: 'ocean',
+    name: 'Ocean',
+    subtitle: 'Light blue & deep navy',
+    lightSquare: '#CFE4FA',
+    darkSquare: '#234173',
+    coordOnLight: '#1E3A5F',
+    coordOnDark: '#CFE4FA',
+    lastMoveOverlay: 'rgba(56, 189, 248, 0.42)',
+    selectedOverlay: 'rgba(139, 92, 246, 0.5)',
+    ringGlow: '0 0 42px rgba(56, 189, 248, 0.22), 0 0 80px rgba(35, 65, 115, 0.35)',
   },
   emerald: {
     id: 'emerald',
-    name: 'Emerald Nebula',
-    lightSquare: '#D7EFE8',
-    darkSquare: '#1F635E',
-    coordOnLight: '#1E4D4A',
-    coordOnDark: '#BDE4DA',
+    name: 'Emerald',
+    subtitle: 'Mint green & forest green',
+    lightSquare: '#C8EEDB',
+    darkSquare: '#1F5C45',
+    coordOnLight: '#174735',
+    coordOnDark: '#C8EEDB',
     lastMoveOverlay: 'rgba(52, 211, 153, 0.42)',
-    selectedOverlay: 'rgba(34, 211, 238, 0.48)',
-    ringGlow: '0 0 42px rgba(52, 211, 153, 0.18), 0 0 80px rgba(34, 211, 238, 0.12)',
+    selectedOverlay: 'rgba(34, 211, 238, 0.46)',
+    ringGlow: '0 0 42px rgba(52, 211, 153, 0.22), 0 0 80px rgba(16, 185, 129, 0.14)',
   },
-  amethyst: {
-    id: 'amethyst',
-    name: 'Royal Amethyst',
-    lightSquare: '#E6E0F8',
-    darkSquare: '#523A82',
-    coordOnLight: '#432D6D',
-    coordOnDark: '#D8CEF2',
-    lastMoveOverlay: 'rgba(167, 139, 250, 0.45)',
+  sunset: {
+    id: 'sunset',
+    name: 'Sunset',
+    subtitle: 'Peach & burnt orange',
+    lightSquare: '#FADAC1',
+    darkSquare: '#B45328',
+    coordOnLight: '#7C3216',
+    coordOnDark: '#FADAC1',
+    lastMoveOverlay: 'rgba(251, 191, 36, 0.42)',
+    selectedOverlay: 'rgba(168, 85, 247, 0.45)',
+    ringGlow: '0 0 42px rgba(249, 115, 22, 0.24), 0 0 75px rgba(251, 146, 60, 0.16)',
+  },
+  'purple-dream': {
+    id: 'purple-dream',
+    name: 'Purple Dream',
+    subtitle: 'Lavender & deep purple',
+    lightSquare: '#E4DCF7',
+    darkSquare: '#4B2F7D',
+    coordOnLight: '#3B2266',
+    coordOnDark: '#E4DCF7',
+    lastMoveOverlay: 'rgba(192, 132, 252, 0.44)',
     selectedOverlay: 'rgba(56, 189, 248, 0.48)',
-    ringGlow: '0 0 42px rgba(139, 92, 246, 0.24), 0 0 80px rgba(56, 189, 248, 0.12)',
+    ringGlow: '0 0 44px rgba(139, 92, 246, 0.28), 0 0 80px rgba(168, 85, 247, 0.18)',
   },
-  walnut: {
-    id: 'walnut',
-    name: 'Tournament Walnut',
-    lightSquare: '#ECDCC8',
-    darkSquare: '#7F5943',
-    coordOnLight: '#5C3D2E',
-    coordOnDark: '#EEDCC7',
-    lastMoveOverlay: 'rgba(250, 204, 21, 0.36)',
-    selectedOverlay: 'rgba(139, 92, 246, 0.42)',
-    ringGlow: '0 0 42px rgba(245, 158, 11, 0.14), 0 0 70px rgba(139, 92, 246, 0.12)',
+  midnight: {
+    id: 'midnight',
+    name: 'Midnight',
+    subtitle: 'Light grey & charcoal',
+    lightSquare: '#CBD5E1',
+    darkSquare: '#2D3748',
+    coordOnLight: '#1E293B',
+    coordOnDark: '#CBD5E1',
+    lastMoveOverlay: 'rgba(56, 189, 248, 0.36)',
+    selectedOverlay: 'rgba(139, 92, 246, 0.48)',
+    ringGlow: '0 0 42px rgba(148, 163, 184, 0.18), 0 0 80px rgba(15, 23, 42, 0.5)',
+  },
+  rose: {
+    id: 'rose',
+    name: 'Rose',
+    subtitle: 'Soft pink & burgundy',
+    lightSquare: '#F8D7E1',
+    darkSquare: '#7C2845',
+    coordOnLight: '#5C1B32',
+    coordOnDark: '#F8D7E1',
+    lastMoveOverlay: 'rgba(244, 114, 182, 0.42)',
+    selectedOverlay: 'rgba(56, 189, 248, 0.46)',
+    ringGlow: '0 0 42px rgba(244, 63, 94, 0.22), 0 0 80px rgba(190, 24, 93, 0.18)',
+  },
+  neon: {
+    id: 'neon',
+    name: 'Neon',
+    subtitle: 'Electric cyan & dark violet',
+    lightSquare: '#67E8F9',
+    darkSquare: '#2E1065',
+    coordOnLight: '#1E1B4B',
+    coordOnDark: '#A5F3FC',
+    lastMoveOverlay: 'rgba(52, 211, 153, 0.48)',
+    selectedOverlay: 'rgba(244, 114, 182, 0.55)',
+    ringGlow: '0 0 46px rgba(34, 211, 238, 0.28), 0 0 84px rgba(139, 92, 246, 0.28)',
   },
 };
+
+export interface PieceTheme {
+  id: Exclude<PieceThemeId, 'custom'>;
+  name: string;
+  lightFill: string;
+  lightStroke: string;
+  darkFill: string;
+  darkStroke: string;
+}
+
+export const PIECE_THEMES: Record<Exclude<PieceThemeId, 'custom'>, PieceTheme> = {
+  'ivory-charcoal': {
+    id: 'ivory-charcoal',
+    name: 'Ivory & Charcoal',
+    lightFill: '#F8FAFC',
+    lightStroke: '#0F172A',
+    darkFill: '#1E293B',
+    darkStroke: '#E2E8F0',
+  },
+  'gold-silver': {
+    id: 'gold-silver',
+    name: 'Gold & Silver',
+    lightFill: '#FACC15',
+    lightStroke: '#422006',
+    darkFill: '#94A3B8',
+    darkStroke: '#0F172A',
+  },
+  'blue-white': {
+    id: 'blue-white',
+    name: 'Blue & White',
+    lightFill: '#FFFFFF',
+    lightStroke: '#1E3A8A',
+    darkFill: '#1D4ED8',
+    darkStroke: '#E0F2FE',
+  },
+  'red-black': {
+    id: 'red-black',
+    name: 'Red & Black',
+    lightFill: '#F43F5E',
+    lightStroke: '#1F040C',
+    darkFill: '#111827',
+    darkStroke: '#FDA4AF',
+  },
+  'purple-cyan': {
+    id: 'purple-cyan',
+    name: 'Purple & Cyan',
+    lightFill: '#22D3EE',
+    lightStroke: '#083344',
+    darkFill: '#7C3AED',
+    darkStroke: '#ECFEFF',
+  },
+  'emerald-ivory': {
+    id: 'emerald-ivory',
+    name: 'Emerald & Ivory',
+    lightFill: '#FEF9EE',
+    lightStroke: '#064E3B',
+    darkFill: '#059669',
+    darkStroke: '#ECFDF5',
+  },
+};
+
+export const DEFAULT_CUSTOM_COLORS: CustomThemeColors = {
+  lightSquare: '#CFE4FA',
+  darkSquare: '#234173',
+  lightPiece: '#F8FAFC',
+  darkPiece: '#1E293B',
+};
+
+export function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return true;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luma > 0.54;
+}
+
+export function resolveBoardTheme(
+  boardThemeId: BoardThemeId,
+  customColors?: Partial<CustomThemeColors>
+): BoardTheme {
+  if (boardThemeId === 'custom') {
+    const lightSq = customColors?.lightSquare || DEFAULT_CUSTOM_COLORS.lightSquare;
+    const darkSq = customColors?.darkSquare || DEFAULT_CUSTOM_COLORS.darkSquare;
+    return {
+      id: 'custom',
+      name: 'Custom',
+      subtitle: 'Custom colors',
+      lightSquare: lightSq,
+      darkSquare: darkSq,
+      coordOnLight: isLightHex(lightSq) ? '#1E293B' : '#F8FAFC',
+      coordOnDark: isLightHex(darkSq) ? '#1E293B' : '#F8FAFC',
+      lastMoveOverlay: 'rgba(56, 189, 248, 0.38)',
+      selectedOverlay: 'rgba(139, 92, 246, 0.5)',
+      ringGlow: '0 0 42px rgba(139, 92, 246, 0.22), 0 0 70px rgba(56, 189, 248, 0.18)',
+    };
+  }
+  return BOARD_THEMES[boardThemeId] || BOARD_THEMES.ocean;
+}
+
+export function resolvePieceColors(
+  pieceThemeId: PieceThemeId,
+  customColors?: Partial<CustomThemeColors>
+): { lightFill: string; lightStroke: string; darkFill: string; darkStroke: string; name: string } {
+  if (pieceThemeId === 'custom') {
+    const lightFill = customColors?.lightPiece || DEFAULT_CUSTOM_COLORS.lightPiece;
+    const darkFill = customColors?.darkPiece || DEFAULT_CUSTOM_COLORS.darkPiece;
+    return {
+      name: 'Custom',
+      lightFill,
+      lightStroke: isLightHex(lightFill) ? '#0F172A' : '#F8FAFC',
+      darkFill,
+      darkStroke: isLightHex(darkFill) ? '#0F172A' : '#F8FAFC',
+    };
+  }
+  return PIECE_THEMES[pieceThemeId] || PIECE_THEMES['ivory-charcoal'];
+}
 
 export const AVATAR_PRESETS: Array<{
   id: string;

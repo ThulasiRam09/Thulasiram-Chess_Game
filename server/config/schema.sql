@@ -2,6 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
+  full_name TEXT NOT NULL DEFAULT '',
   username TEXT NOT NULL UNIQUE,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
@@ -11,6 +12,19 @@ CREATE TABLE IF NOT EXISTS users (
   current_streak INTEGER NOT NULL DEFAULT 0,
   best_streak INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_preferences (
+  user_id TEXT PRIMARY KEY,
+  board_theme TEXT NOT NULL DEFAULT 'ocean',
+  piece_theme TEXT NOT NULL DEFAULT 'ivory-charcoal',
+  custom_colors_json TEXT NOT NULL DEFAULT '{}',
+  sound_enabled INTEGER NOT NULL DEFAULT 1,
+  animations_enabled INTEGER NOT NULL DEFAULT 1,
+  default_time_control TEXT NOT NULL DEFAULT '10+0',
+  preferred_orientation TEXT NOT NULL DEFAULT 'white',
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS games (

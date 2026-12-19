@@ -32,6 +32,7 @@ class DatabaseAdapter {
           : { rejectUnauthorized: false },
       });
       await this.pgPool.query(schemaSql);
+      await this.pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name TEXT NOT NULL DEFAULT ''`).catch(() => undefined);
       console.log('[DB] Connected to PostgreSQL / Supabase');
     } else {
       this.mode = 'sqlite';
@@ -42,6 +43,11 @@ class DatabaseAdapter {
       this.sqliteDb.exec('PRAGMA journal_mode = WAL;');
       this.sqliteDb.exec('PRAGMA foreign_keys = ON;');
       this.sqliteDb.exec(schemaSql);
+      try {
+        this.sqliteDb.exec(`ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT ''`);
+      } catch {
+        // Column already exists
+      }
       console.log(`[DB] Initialized local SQLite database at ${dbPath}`);
     }
   }

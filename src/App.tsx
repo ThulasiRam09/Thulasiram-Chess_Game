@@ -7,6 +7,7 @@ import { SettingsModal } from './components/Modal/SettingsModal';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { SettingsProvider } from './context/SettingsContext';
+import { ExitGuardProvider } from './context/ExitGuardContext';
 import { HomePage } from './pages/Home/HomePage';
 import { PlayPage } from './pages/Play/PlayPage';
 import { ComputerGamePage } from './pages/ComputerGame/ComputerGamePage';
@@ -25,33 +26,36 @@ export function App() {
         <ToastProvider>
           <AuthProvider>
             <BrowserRouter>
-              <div className="min-h-[100dvh] flex flex-col relative text-slate-100">
-                <ArenaBackground />
-                <Navbar />
-                <SettingsModal />
+              <ExitGuardProvider>
+                <div className="min-h-[100dvh] flex flex-col relative text-slate-100">
+                  <ArenaBackground />
+                  <Navbar />
+                  <SettingsModal />
 
-                <main className="flex-1">
-                  <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/play" element={<PlayPage />} />
-                    <Route path="/play/computer" element={<ComputerGamePage />} />
-                    <Route path="/play/friend" element={<FriendGamePage />} />
-                    <Route path="/play/friend/:roomCode" element={<FriendGamePage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/leaderboard" element={<LeaderboardPage />} />
-                    <Route path="/learn" element={<LearnPage />} />
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/register" element={<RegisterPage />} />
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Routes>
-                </main>
+                  <main className="flex-1">
+                    <Routes>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/play" element={<PlayPage />} />
+                      <Route path="/play/computer" element={<ComputerGamePage />} />
+                      <Route path="/play/friend" element={<FriendGamePage />} />
+                      <Route path="/play/friend/:roomCode" element={<FriendGamePage />} />
+                      <Route path="/game/:roomCode" element={<FriendGamePage />} />
+                      <Route path="/profile" element={<ProfilePage />} />
+                      <Route path="/leaderboard" element={<LeaderboardPage />} />
+                      <Route path="/learn" element={<LearnPage />} />
+                      <Route path="/login" element={<LoginPage />} />
+                      <Route path="/register" element={<RegisterPage />} />
+                      <Route path="*" element={<NotFoundPage />} />
+                    </Routes>
+                  </main>
 
-                <footer className="mt-12 border-t border-white/[0.08] py-6 px-4 text-center text-xs text-slate-400">
-                  <p>
-                    <span className="font-semibold text-slate-200">CHESS ARENA</span> — Think Ahead. Play Smart.
-                  </p>
-                </footer>
-              </div>
+                  <footer className="mt-12 border-t border-white/[0.08] py-6 px-4 text-center text-xs text-slate-400">
+                    <p>
+                      <span className="font-semibold text-slate-200">CHESS ARENA</span> — Think Ahead. Play Smart.
+                    </p>
+                  </footer>
+                </div>
+              </ExitGuardProvider>
             </BrowserRouter>
           </AuthProvider>
         </ToastProvider>

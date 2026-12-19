@@ -4,6 +4,7 @@ import { generateId } from '../utils/roomCode.js';
 
 export interface UserRecord extends DbRow {
   id: string;
+  full_name: string;
   username: string;
   email: string;
   password_hash: string;
@@ -15,8 +16,24 @@ export interface UserRecord extends DbRow {
   created_at: string;
 }
 
+export interface UserPreferencesRecord {
+  boardTheme: string;
+  pieceTheme: string;
+  customColors: {
+    lightSquare?: string;
+    darkSquare?: string;
+    lightPiece?: string;
+    darkPiece?: string;
+  };
+  soundEnabled: boolean;
+  animationsEnabled: boolean;
+  defaultTimeControl: string;
+  preferredOrientation: 'white' | 'black';
+}
+
 export interface PublicUser {
   id: string;
+  fullName: string;
   username: string;
   email: string;
   profilePicture: string;
@@ -25,6 +42,7 @@ export interface PublicUser {
   currentStreak: number;
   bestStreak: number;
   createdAt: string;
+  preferences?: UserPreferencesRecord;
   stats: {
     totalGames: number;
     wins: number;
@@ -38,6 +56,13 @@ export async function findUserByEmail(email: string): Promise<UserRecord | null>
   return db.queryOne<UserRecord>('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email]);
 }
 
+export async function findUserByEmailOrUsername(identifier: string): Promise<UserRecord | null> {
+  return db.queryOne<UserRecord>(
+    'SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1)',
+    [identifier]
+  );
+}
+
 export async function findUserByUsername(username: string): Promise<UserRecord | null> {
   return db.queryOne<UserRecord>('SELECT * FROM users WHERE LOWER(username) = LOWER($1)', [username]);
 }
@@ -46,7 +71,112 @@ export async function findUserById(id: string): Promise<UserRecord | null> {
   return db.queryOne<UserRecord>('SELECT * FROM users WHERE id = $1', [id]);
 }
 
+export async function getUserPreferences(userId: string): Promise<UserPreferencesRecord> {
+  const row = await db.queryOne<{
+    board_theme: string;
+    piece_theme: string;
+    custom_colors_json: string;
+    sound_enabled: number;
+    animations_enabled: number;
+    default_time_control: string;
+    preferred_orientation: string;
+  }>('SELECT * FROM user_preferences WHERE user_id = $1', [userId]);
+
+  if (!row) {
+    return {
+      boardTheme: 'ocean',
+      pieceTheme: 'ivory-charcoal',
+      customColors: {},
+      soundEnabled: true,
+      animationsEnabled: true,
+      defaultTimeControl: '10+0',
+      preferredOrientation: 'white',
+    };
+  }
+
+  let customColors = {};
+  try {
+    customColors = JSON.parse(row.custom_colors_json || '{}');
+  } catch {
+    customColors = {};
+  }
+
+  return {
+    boardTheme: row.board_theme || 'ocean',
+    pieceTheme: row.piece_theme || 'ivory-charcoal',
+    customColors,
+    soundEnabled: Boolean(row.sound_enabled),
+    animationsEnabled: Boolean(row.animations_enabled),
+    defaultTimeControl: row.default_time_control || '10+0',
+    preferredOrientation: row.preferred_orientation === 'black' ? 'black' : 'white',
+  };
+}
+
+export async function saveUserPreferences(
+  userId: string,
+  prefs: Partial<UserPreferencesRecord>
+): Promise<UserPreferencesRecord> {
+  const current = await getUserPreferences(userId);
+  const merged: UserPreferencesRecord = {
+    boardTheme: prefs.boardTheme || current.boardTheme,
+    pieceTheme: prefs.pieceTheme || current.pieceTheme,
+    customColors: prefs.customColors ?? current.customColors,
+    soundEnabled: prefs.soundEnabled ?? current.soundEnabled,
+    animationsEnabled: prefs.animationsEnabled ?? current.animationsEnabled,
+    defaultTimeControl: prefs.defaultTimeControl || current.defaultTimeControl,
+    preferredOrientation:
+      prefs.preferredOrientation === 'black' || prefs.preferredOrientation === 'white'
+        ? prefs.preferredOrientation
+        : current.preferredOrientation,
+  };
+
+  const existing = await db.queryOne<{ user_id: string }>(
+    'SELECT user_id FROM user_preferences WHERE user_id = $1',
+    [userId]
+  );
+
+  if (existing) {
+    await db.execute(
+      `UPDATE user_preferences
+       SET board_theme = $1, piece_theme = $2, custom_colors_json = $3,
+           sound_enabled = $4, animations_enabled = $5, default_time_control = $6,
+           preferred_orientation = $7, updated_at = $8
+       WHERE user_id = $9`,
+      [
+        merged.boardTheme,
+        merged.pieceTheme,
+        JSON.stringify(merged.customColors),
+        merged.soundEnabled ? 1 : 0,
+        merged.animationsEnabled ? 1 : 0,
+        merged.defaultTimeControl,
+        merged.preferredOrientation,
+        new Date().toISOString(),
+        userId,
+      ]
+    );
+  } else {
+    await db.execute(
+      `INSERT INTO user_preferences
+       (user_id, board_theme, piece_theme, custom_colors_json, sound_enabled, animations_enabled, default_time_control, preferred_orientation)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        userId,
+        merged.boardTheme,
+        merged.pieceTheme,
+        JSON.stringify(merged.customColors),
+        merged.soundEnabled ? 1 : 0,
+        merged.animationsEnabled ? 1 : 0,
+        merged.defaultTimeControl,
+        merged.preferredOrientation,
+      ]
+    );
+  }
+
+  return merged;
+}
+
 export async function createUser(data: {
+  fullName?: string;
   username: string;
   email: string;
   passwordHash: string;
@@ -57,9 +187,20 @@ export async function createUser(data: {
   const avatar = data.profilePicture || 'knight-violet';
 
   await db.execute(
-    `INSERT INTO users (id, username, email, password_hash, profile_picture, bio, rating, current_streak, best_streak)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [userId, data.username, data.email.toLowerCase(), data.passwordHash, avatar, '', 1200, 0, 0]
+    `INSERT INTO users (id, full_name, username, email, password_hash, profile_picture, bio, rating, current_streak, best_streak)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [
+      userId,
+      (data.fullName || '').trim(),
+      data.username,
+      data.email.toLowerCase(),
+      data.passwordHash,
+      avatar,
+      '',
+      1200,
+      0,
+      0,
+    ]
   );
 
   await db.execute(
@@ -97,8 +238,11 @@ export async function getPublicUserById(userId: string): Promise<PublicUser | nu
   const draws = Number(row.draws ?? 0);
   const winPercentage = totalGames > 0 ? Math.round((wins / totalGames) * 1000) / 10 : 0;
 
+  const preferences = await getUserPreferences(userId);
+
   return {
     id: row.id,
+    fullName: row.full_name || '',
     username: row.username,
     email: row.email,
     profilePicture: row.profile_picture,
@@ -107,6 +251,7 @@ export async function getPublicUserById(userId: string): Promise<PublicUser | nu
     currentStreak: Number(row.current_streak ?? 0),
     bestStreak: Number(row.best_streak ?? 0),
     createdAt: String(row.created_at),
+    preferences,
     stats: {
       totalGames,
       wins,
@@ -302,6 +447,8 @@ export async function getUserMatchHistory(userId: string) {
     game_mode: string;
     difficulty: string | null;
     time_control: string;
+    current_fen: string;
+    pgn: string;
     winner: string | null;
     result_reason: string | null;
     total_moves: number;
@@ -310,11 +457,11 @@ export async function getUserMatchHistory(userId: string) {
     created_at: string;
   }>(
     `SELECT id, white_player_id, black_player_id, white_name, black_name, game_mode, difficulty,
-            time_control, winner, result_reason, total_moves, duration_seconds, completed_at, created_at
+            time_control, current_fen, pgn, winner, result_reason, total_moves, duration_seconds, completed_at, created_at
      FROM games
      WHERE status = 'completed' AND (white_player_id = $1 OR black_player_id = $2)
      ORDER BY COALESCE(completed_at, created_at) DESC
-     LIMIT 30`,
+     LIMIT 50`,
     [userId, userId]
   );
 
@@ -344,6 +491,8 @@ export async function getUserMatchHistory(userId: string) {
       timeControl: row.time_control,
       totalMoves: Number(row.total_moves),
       durationSeconds: Number(row.duration_seconds),
+      finalFen: row.current_fen || '',
+      pgn: row.pgn || '',
       date: row.completed_at || row.created_at,
     };
   });

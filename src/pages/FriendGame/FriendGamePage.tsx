@@ -25,9 +25,11 @@ import { PlayerCard } from '../../components/PlayerCard/PlayerCard';
 import { MoveHistory } from '../../components/MoveHistory/MoveHistory';
 import { GameResultModal } from '../../components/GameResult/GameResultModal';
 import { ConfirmModal } from '../../components/Modal/ConfirmModal';
+import { BoardCustomizer } from '../../components/Customization/BoardCustomizer';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useToast } from '../../context/ToastContext';
+import { useGameExitGuard } from '../../context/ExitGuardContext';
 import { getSocket } from '../../services/socket';
 import { api } from '../../services/api';
 import { soundManager } from '../../utils/soundManager';
@@ -78,6 +80,24 @@ export const FriendGamePage: React.FC = () => {
   // Confirm resign
   const [confirmResign, setConfirmResign] = useState(false);
   const [resultDismissed, setResultDismissed] = useState(false);
+
+  // Connection, countdown & reactions
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [activeReaction, setActiveReaction] = useState<{
+    white?: { reaction: string; key: number };
+    black?: { reaction: string; key: number };
+  }>({});
+
+  const QUICK_MESSAGES = ['Good luck!', 'Nice move!', 'Well played!', 'Good game!', 'Rematch?'];
+  const REACTIONS = ['👍', '😊', '🤔', '😮', 'GG'];
+
+  // Protect against accidental exit during an active multiplayer game
+  useGameExitGuard(roomState?.status === 'active', () => {
+    if (roomState?.roomCode) {
+      getSocket().emit('game:resign', { roomCode: roomState.roomCode });
+    }
+  });
 
   useEffect(() => {
     if (routeRoomCode) {
@@ -138,7 +158,43 @@ export const FriendGamePage: React.FC = () => {
       prevMoveCountRef.current = state.moveHistory.length;
       syncClocksFromServer(state);
       soundManager.playGameStart();
+      setCountdown(3);
+      setTimeout(() => setCountdown(2), 700);
+      setTimeout(() => setCountdown(1), 1400);
+      setTimeout(() => setCountdown(null), 2050);
       showToast('Opponent joined! Match started.', 'success');
+    };
+
+    const onDisconnect = () => {
+      setIsReconnecting(true);
+    };
+
+    const onReconnect = () => {
+      setIsReconnecting(false);
+      if (roomState?.roomCode) {
+        const savedToken =
+          sessionStorage.getItem(`chess_arena_room_${roomState.roomCode}`) || undefined;
+        socket.emit('room:join', {
+          roomCode: roomState.roomCode,
+          playerName: guestName || user?.username,
+          sessionToken: savedToken,
+        });
+      }
+    };
+
+    const onReaction = (payload: { side: PlayerSide; reaction: string; timestamp: number }) => {
+      setActiveReaction((prev) => ({
+        ...prev,
+        [payload.side]: { reaction: payload.reaction, key: payload.timestamp },
+      }));
+      setTimeout(() => {
+        setActiveReaction((prev) => {
+          if (prev[payload.side]?.key === payload.timestamp) {
+            return { ...prev, [payload.side]: undefined };
+          }
+          return prev;
+        });
+      }, 2800);
     };
 
     const onGameState = (state: MultiplayerGameState) => {
@@ -218,7 +274,10 @@ export const FriendGamePage: React.FC = () => {
     socket.on('game:rematch_offered', onRematchOffered);
     socket.on('game:rematch_started', onRematchStarted);
     socket.on('chat:message', onChatMessage);
+    socket.on('chat:reaction', onReaction);
     socket.on('player:connection', onPlayerConnection);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect', onReconnect);
 
     return () => {
       socket.off('game:started', onGameStarted);
@@ -229,7 +288,10 @@ export const FriendGamePage: React.FC = () => {
       socket.off('game:rematch_offered', onRematchOffered);
       socket.off('game:rematch_started', onRematchStarted);
       socket.off('chat:message', onChatMessage);
+      socket.off('chat:reaction', onReaction);
       socket.off('player:connection', onPlayerConnection);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect', onReconnect);
     };
   }, [refreshUser, showToast, syncClocksFromServer]);
 
@@ -411,7 +473,7 @@ export const FriendGamePage: React.FC = () => {
 
   const copyInviteLink = async () => {
     if (!roomState) return;
-    const url = `${window.location.origin}/play/friend/${roomState.roomCode}`;
+    const url = `${window.location.origin}/game/${roomState.roomCode}`;
     await navigator.clipboard.writeText(url);
     setCopiedLink(true);
     showToast('Invitation link copied!', 'success');
@@ -592,6 +654,17 @@ export const FriendGamePage: React.FC = () => {
             </form>
           </GlassCard>
         </div>
+
+        {/* Independent Board & Piece Customization Before Match */}
+        <GlassCard className="mt-6 p-5 sm:p-6 border border-white/12 space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-white">Customize Your Chessboard</h2>
+            <p className="text-xs text-slate-400">
+              In multiplayer, each player independently selects their own board and piece colors.
+            </p>
+          </div>
+          <BoardCustomizer compact />
+        </GlassCard>
       </div>
     );
   }
@@ -690,18 +763,46 @@ export const FriendGamePage: React.FC = () => {
         : Math.max(0, -captured.whiteAdvantage);
 
     return (
-      <PlayerCard
-        name={info?.name || 'Opponent'}
-        rating={info?.rating ?? 1200}
-        avatarId={info?.profilePicture}
-        side={side}
-        isTurn={roomState.status === 'active' && roomState.turn === side}
-        timeMs={clock}
-        capturedPieces={capPieces}
-        materialAdvantage={adv}
-        connected={info?.connected}
-        subtitle={side === mySide ? 'You' : 'Opponent'}
-      />
+      <div className="relative">
+        {renderSeatCardWithReaction(side, info, clock, capPieces, adv)}
+      </div>
+    );
+  };
+
+  const renderSeatCardWithReaction = (
+    side: PlayerSide,
+    info: MultiplayerGameState['white'],
+    clock: number | null,
+    capPieces: string[],
+    adv: number
+  ) => {
+    const react = activeReaction[side];
+    return (
+      <>
+        <PlayerCard
+          name={info?.name || 'Opponent'}
+          rating={info?.rating ?? 1200}
+          avatarId={info?.profilePicture}
+          side={side}
+          isTurn={roomState.status === 'active' && roomState.turn === side}
+          timeMs={clock}
+          capturedPieces={capPieces}
+          materialAdvantage={adv}
+          connected={info?.connected}
+          subtitle={side === mySide ? 'You' : 'Opponent'}
+        />
+        {react && (
+          <motion.span
+            key={react.key}
+            initial={{ opacity: 0, scale: 0.6, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="absolute -top-3 right-3 px-2.5 py-1 rounded-full glass-panel border border-cyan-400/50 text-sm font-bold shadow-lg z-30"
+          >
+            {react.reaction}
+          </motion.span>
+        )}
+      </>
     );
   };
 
@@ -728,6 +829,29 @@ export const FriendGamePage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+      {/* Connection Interrupted Banner */}
+      {isReconnecting && (
+        <div className="mb-4 rounded-2xl bg-amber-500/20 border border-amber-400/45 px-4 py-2.5 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-amber-100">
+          <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
+          <span>Connection interrupted — Attempting to reconnect...</span>
+        </div>
+      )}
+
+      {/* Game-Start Countdown Overlay */}
+      {countdown !== null && (
+        <div className="fixed inset-0 z-[75] pointer-events-none flex items-center justify-center bg-slate-950/35 backdrop-blur-sm">
+          <motion.div
+            key={countdown}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1.1, opacity: 1 }}
+            exit={{ scale: 1.3, opacity: 0 }}
+            className="text-7xl sm:text-8xl font-display font-bold bg-gradient-to-br from-cyan-300 via-white to-violet-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(56,189,248,0.65)]"
+          >
+            {countdown}
+          </motion.div>
+        </div>
+      )}
+
       {/* Top Bar: Both Player Cards */}
       <div className="grid sm:grid-cols-2 gap-3 mb-4">
         {renderSeatCard(topSide)}
@@ -919,6 +1043,44 @@ export const FriendGamePage: React.FC = () => {
                   );
                 })
               )}
+            </div>
+
+            {/* Quick Messages & Reactions */}
+            <div className="space-y-2 mb-3">
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_MESSAGES.map((qm) => (
+                  <button
+                    key={qm}
+                    type="button"
+                    onClick={() =>
+                      getSocket().emit('chat:send', {
+                        roomCode: roomState.roomCode,
+                        message: qm,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-violet-500/25 border border-white/10 hover:border-violet-400/40 text-[10px] font-medium text-slate-200 transition-colors"
+                  >
+                    {qm}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {REACTIONS.map((react) => (
+                  <button
+                    key={react}
+                    type="button"
+                    onClick={() =>
+                      getSocket().emit('chat:reaction', {
+                        roomCode: roomState.roomCode,
+                        reaction: react,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-cyan-500/25 border border-white/10 hover:border-cyan-400/40 text-xs font-semibold text-white transition-all hover:scale-105"
+                  >
+                    {react}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <form onSubmit={handleSendChat} className="flex items-center gap-2">

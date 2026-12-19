@@ -324,6 +324,25 @@ export function registerChessSockets(io: Server): void {
       }
     );
 
+    socket.on(
+      'chat:reaction',
+      (payload: { roomCode: string; reaction: string }) => {
+        const room = roomService.getRoomByCode(payload?.roomCode || '');
+        if (!room) return;
+        const side = roomService.getPlayerSide(room, socket.id);
+        if (!side) return;
+        const allowed = ['👍', '😊', '🤔', '😮', 'GG'];
+        const clean = String(payload?.reaction || '').trim();
+        if (!allowed.includes(clean)) return;
+
+        io.to(room.roomCode).emit('chat:reaction', {
+          side,
+          reaction: clean,
+          timestamp: Date.now(),
+        });
+      }
+    );
+
     socket.on('disconnect', () => {
       const disc = roomService.markDisconnected(socket.id);
       roomService.unregisterSocket(socket.id);

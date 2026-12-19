@@ -2,7 +2,43 @@ export type PieceColor = 'w' | 'b';
 export type PlayerSide = 'white' | 'black';
 export type DifficultyLevel = 'beginner' | 'easy' | 'medium' | 'hard' | 'expert';
 export type TimeControlKey = '1+0' | '3+0' | '10+0' | '30+0' | 'unlimited';
-export type BoardThemeId = 'sapphire' | 'emerald' | 'amethyst' | 'walnut';
+
+export type BoardThemeId =
+  | 'classic'
+  | 'ocean'
+  | 'emerald'
+  | 'sunset'
+  | 'purple-dream'
+  | 'midnight'
+  | 'rose'
+  | 'neon'
+  | 'custom';
+
+export type PieceThemeId =
+  | 'ivory-charcoal'
+  | 'gold-silver'
+  | 'blue-white'
+  | 'red-black'
+  | 'purple-cyan'
+  | 'emerald-ivory'
+  | 'custom';
+
+export interface CustomThemeColors {
+  lightSquare: string;
+  darkSquare: string;
+  lightPiece: string;
+  darkPiece: string;
+}
+
+export interface UserPreferences {
+  boardTheme: BoardThemeId;
+  pieceTheme: PieceThemeId;
+  customColors: Partial<CustomThemeColors>;
+  soundEnabled: boolean;
+  animationsEnabled: boolean;
+  defaultTimeControl: TimeControlKey;
+  preferredOrientation: PlayerSide;
+}
 
 export interface UserStats {
   totalGames: number;
@@ -14,6 +50,7 @@ export interface UserStats {
 
 export interface UserProfile {
   id: string;
+  fullName?: string;
   username: string;
   email: string;
   profilePicture: string;
@@ -22,6 +59,7 @@ export interface UserProfile {
   currentStreak: number;
   bestStreak: number;
   createdAt: string;
+  preferences?: UserPreferences;
   stats: UserStats;
 }
 
@@ -36,6 +74,8 @@ export interface MatchHistoryItem {
   timeControl: string;
   totalMoves: number;
   durationSeconds: number;
+  finalFen?: string;
+  pgn?: string;
   date: string;
 }
 

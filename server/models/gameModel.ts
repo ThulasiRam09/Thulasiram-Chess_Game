@@ -139,6 +139,62 @@ export async function saveChatMessageRecord(params: {
   return { id, createdAt };
 }
 
+export async function getGameDetailsById(gameId: string) {
+  const game = await db.queryOne<{
+    id: string;
+    white_name: string;
+    black_name: string;
+    game_mode: string;
+    difficulty: string | null;
+    time_control: string;
+    current_fen: string;
+    pgn: string;
+    winner: string | null;
+    result_reason: string | null;
+    total_moves: number;
+    duration_seconds: number;
+    completed_at: string | null;
+    created_at: string;
+  }>(`SELECT * FROM games WHERE id = $1`, [gameId]);
+
+  if (!game) return null;
+
+  const moves = await db.query<{
+    move_number: number;
+    from_square: string;
+    to_square: string;
+    san: string;
+    fen_after_move: string;
+  }>(
+    `SELECT move_number, from_square, to_square, san, fen_after_move
+     FROM moves WHERE game_id = $1 ORDER BY move_number ASC`,
+    [gameId]
+  );
+
+  return {
+    id: game.id,
+    whiteName: game.white_name,
+    blackName: game.black_name,
+    gameMode: game.game_mode,
+    difficulty: game.difficulty,
+    timeControl: game.time_control,
+    finalFen: game.current_fen,
+    pgn: game.pgn || '',
+    winner: game.winner,
+    resultReason: game.result_reason || '',
+    totalMoves: Number(game.total_moves),
+    durationSeconds: Number(game.duration_seconds),
+    date: game.completed_at || game.created_at,
+    moves: moves.map((m) => ({
+      moveNumber: Number(m.move_number),
+      from: m.from_square,
+      to: m.to_square,
+      san: m.san,
+      fen: m.fen_after_move,
+    })),
+  };
+}
+
 export async function getPlatformStats(activeSocketCount: number) {
   const totalGamesRow = await db.queryOne<{ cnt: number }>(
     `SELECT COUNT(*) AS cnt FROM games WHERE status = 'completed'`

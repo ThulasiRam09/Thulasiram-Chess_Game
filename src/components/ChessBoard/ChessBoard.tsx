@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChessPieceSvg } from './ChessPieceSvg';
-import { BOARD_THEMES } from '../../utils/chessHelpers';
+import { resolveBoardTheme } from '../../utils/chessHelpers';
 import { useSettings } from '../../context/SettingsContext';
 import type { PieceColor, PlayerSide } from '../../types/chess';
 
@@ -28,8 +28,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   onMove,
   maxWidthClass = 'max-w-[min(92vw,580px)]',
 }) => {
-  const { boardTheme, showCoordinates, showLegalMoves } = useSettings();
-  const theme = BOARD_THEMES[boardTheme];
+  const { boardTheme, customColors, showCoordinates, showLegalMoves, animationsEnabled } =
+    useSettings();
+  const theme = resolveBoardTheme(boardTheme, customColors);
 
   const boardRef = useRef<HTMLDivElement | null>(null);
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
@@ -326,9 +327,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     {piece && !isBeingDragged && (
                       <motion.div
                         key={`${square}-${piece.color}-${piece.type}`}
-                        initial={{ scale: 0.9, opacity: 0.85 }}
+                        initial={animationsEnabled ? { scale: 0.9, opacity: 0.85 } : false}
                         animate={{ scale: isSelected ? 1.08 : 1, opacity: 1 }}
-                        transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                        transition={
+                          animationsEnabled
+                            ? { type: 'spring', stiffness: 450, damping: 28 }
+                            : { duration: 0 }
+                        }
                         className={`w-[82%] h-[82%] z-20 ${
                           canInteractWithPiece(piece.color)
                             ? 'cursor-grab active:cursor-grabbing'

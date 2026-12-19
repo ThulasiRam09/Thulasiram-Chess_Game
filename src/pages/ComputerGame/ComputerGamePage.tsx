@@ -22,9 +22,11 @@ import { PlayerCard } from '../../components/PlayerCard/PlayerCard';
 import { MoveHistory } from '../../components/MoveHistory/MoveHistory';
 import { GameResultModal } from '../../components/GameResult/GameResultModal';
 import { ConfirmModal } from '../../components/Modal/ConfirmModal';
+import { BoardCustomizer } from '../../components/Customization/BoardCustomizer';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useToast } from '../../context/ToastContext';
+import { useGameExitGuard } from '../../context/ExitGuardContext';
 import { StockfishEngine } from '../../services/stockfishService';
 import { api } from '../../services/api';
 import { soundManager } from '../../utils/soundManager';
@@ -91,6 +93,11 @@ export const ComputerGamePage: React.FC = () => {
   const currentTurn: PlayerSide = chessRef.current.turn() === 'w' ? 'white' : 'black';
   const aiSide: PlayerSide = playerSide === 'white' ? 'black' : 'white';
   const isMatchActive = phase === 'playing' && !gameResult;
+
+  // Protect against accidental exit during an ongoing game
+  useGameExitGuard(isMatchActive, () => {
+    engineRef.current?.stop();
+  });
 
   const finalizeMatch = useCallback(
     async (winner: PlayerSide | 'draw', reason: string, finalMoves: MoveRecord[]) => {
@@ -551,6 +558,24 @@ export const ComputerGamePage: React.FC = () => {
             >
               Start Game
             </GlassButton>
+          </GlassCard>
+        </motion.div>
+
+        {/* Chessboard & Piece Customization Preview */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          className="mt-6"
+        >
+          <GlassCard className="p-5 sm:p-6 border border-white/12 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-white">Customize Your Chessboard</h2>
+              <p className="text-xs text-slate-400">
+                Preview and apply custom board & piece colors before starting your match.
+              </p>
+            </div>
+            <BoardCustomizer compact />
           </GlassCard>
         </motion.div>
       </div>

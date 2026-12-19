@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import {
   createUser,
   findUserByEmail,
+  findUserByEmailOrUsername,
   findUserByUsername,
   getPublicUserById,
 } from '../models/userModel.js';
@@ -11,13 +12,15 @@ import { ApiError } from '../middleware/errorHandler.js';
 
 export async function register(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { username, email, password, profilePicture } = req.body as {
+    const { fullName, username, email, password, profilePicture } = req.body as {
+      fullName?: string;
       username?: string;
       email?: string;
       password?: string;
       profilePicture?: string;
     };
 
+    const cleanFullName = (fullName || '').trim();
     const cleanUsername = (username || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
 
@@ -46,6 +49,7 @@ export async function register(req: Request, res: Response, next: NextFunction):
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await createUser({
+      fullName: cleanFullName,
       username: cleanUsername,
       email: cleanEmail,
       passwordHash,
@@ -66,21 +70,25 @@ export async function register(req: Request, res: Response, next: NextFunction):
 
 export async function login(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { email, password } = req.body as { email?: string; password?: string };
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const { email, identifier, password } = req.body as {
+      email?: string;
+      identifier?: string;
+      password?: string;
+    };
+    const cleanIdentifier = (identifier || email || '').trim();
 
-    if (!cleanEmail || !password) {
-      throw new ApiError(400, 'Email and password are required');
+    if (!cleanIdentifier || !password) {
+      throw new ApiError(400, 'Email/username and password are required');
     }
 
-    const userRecord = await findUserByEmail(cleanEmail);
+    const userRecord = await findUserByEmailOrUsername(cleanIdentifier);
     if (!userRecord) {
-      throw new ApiError(401, 'Invalid email or password');
+      throw new ApiError(401, 'Invalid email/username or password');
     }
 
     const isMatch = await bcrypt.compare(password, userRecord.password_hash);
     if (!isMatch) {
-      throw new ApiError(401, 'Invalid email or password');
+      throw new ApiError(401, 'Invalid email/username or password');
     }
 
     const user = await getPublicUserById(userRecord.id);

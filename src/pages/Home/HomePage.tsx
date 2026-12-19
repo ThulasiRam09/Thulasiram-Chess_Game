@@ -142,25 +142,26 @@ export const HomePage: React.FC = () => {
             Challenge your mind, sharpen your strategy, and experience chess like never before.
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link to="/play">
               <GlassButton
                 variant="primary"
                 size="lg"
                 icon={<Crown className="w-5 h-5" />}
               >
-                Play Chess
+                Continue as Guest
               </GlassButton>
             </Link>
-            <a href="#features">
-              <GlassButton
-                variant="secondary"
-                size="lg"
-                icon={<ArrowRight className="w-4 h-4" />}
-              >
-                Explore Features
+            <Link to="/register">
+              <GlassButton variant="secondary" size="lg">
+                Sign Up
               </GlassButton>
-            </a>
+            </Link>
+            <Link to="/login">
+              <GlassButton variant="ghost" size="lg">
+                Login
+              </GlassButton>
+            </Link>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 pt-3 text-xs sm:text-sm text-slate-400">

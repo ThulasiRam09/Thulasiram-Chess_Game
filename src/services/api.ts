@@ -2,6 +2,7 @@ import type {
   LeaderboardEntry,
   MatchHistoryItem,
   PlatformStats,
+  UserPreferences,
   UserProfile,
 } from '../types/chess';
 
@@ -37,6 +38,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   register: (payload: {
+    fullName?: string;
     username: string;
     email: string;
     password: string;
@@ -47,7 +49,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: { identifier?: string; email?: string; password: string }) =>
     request<{ token: string; user: UserProfile }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -67,6 +69,35 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  getPreferences: () =>
+    request<{ preferences: UserPreferences }>('/users/preferences'),
+
+  updatePreferences: (payload: Partial<UserPreferences>) =>
+    request<{ preferences: UserPreferences }>('/users/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getGameById: (gameId: string) =>
+    request<{
+      game: {
+        id: string;
+        whiteName: string;
+        blackName: string;
+        gameMode: string;
+        difficulty: string | null;
+        timeControl: string;
+        finalFen: string;
+        pgn: string;
+        winner: string | null;
+        resultReason: string;
+        totalMoves: number;
+        durationSeconds: number;
+        date: string;
+        moves: Array<{ moveNumber: number; from: string; to: string; san: string; fen: string }>;
+      };
+    }>(`/games/${encodeURIComponent(gameId)}`),
 
   getLeaderboard: (period: 'daily' | 'weekly' | 'all-time') =>
     request<{ period: string; entries: LeaderboardEntry[] }>(

@@ -4,7 +4,10 @@ import {
   getLeaderboard,
   getPublicUserById,
   getUserMatchHistory,
+  getUserPreferences,
+  saveUserPreferences,
   updateUserProfile,
+  type UserPreferencesRecord,
 } from '../models/userModel.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import { ApiError } from '../middleware/errorHandler.js';
@@ -80,6 +83,35 @@ export async function fetchLeaderboard(
 
     const entries = await getLeaderboard(period);
     res.json({ period, entries });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getPreferences(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) throw new ApiError(401, 'Authentication required');
+    const preferences = await getUserPreferences(req.user.userId);
+    res.json({ preferences });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updatePreferences(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) throw new ApiError(401, 'Authentication required');
+    const body = req.body as Partial<UserPreferencesRecord>;
+    const preferences = await saveUserPreferences(req.user.userId, body);
+    res.json({ preferences });
   } catch (err) {
     next(err);
   }

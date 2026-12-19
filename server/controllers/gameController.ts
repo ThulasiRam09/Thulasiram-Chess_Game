@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import {
   completeGameRecord,
   createGameRecord,
+  getGameDetailsById,
   getPlatformStats,
   saveMoveRecord,
 } from '../models/gameModel.js';
@@ -132,6 +133,19 @@ export async function checkRoom(req: Request, res: Response, next: NextFunction)
       return;
     }
     res.json({ valid: true, room: validation.summary });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getGameById(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const gameId = String(req.params.gameId || '').trim();
+    const game = await getGameDetailsById(gameId);
+    if (!game) {
+      throw new ApiError(404, 'Game not found');
+    }
+    res.json({ game });
   } catch (err) {
     next(err);
   }
