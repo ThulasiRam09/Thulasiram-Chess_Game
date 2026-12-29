@@ -90,6 +90,23 @@ export async function saveMoveRecord(params: {
   );
 }
 
+export async function deleteMovesAfter(params: {
+  gameId: string;
+  remainingMoveCount: number;
+  currentFen: string;
+  pgn: string;
+}): Promise<void> {
+  await db.execute(
+    `DELETE FROM moves WHERE game_id = $1 AND move_number > $2`,
+    [params.gameId, params.remainingMoveCount]
+  );
+
+  await db.execute(
+    `UPDATE games SET current_fen = $1, pgn = $2, total_moves = $3 WHERE id = $4`,
+    [params.currentFen, params.pgn, params.remainingMoveCount, params.gameId]
+  );
+}
+
 export async function completeGameRecord(params: {
   gameId: string;
   winner: 'white' | 'black' | 'draw';

@@ -3,6 +3,7 @@ import { generateId, generateRoomCode } from '../utils/roomCode.js';
 import {
   completeGameRecord,
   createGameRecord,
+  deleteMovesAfter,
   saveChatMessageRecord,
   saveMoveRecord,
   updateGamePlayersAndStatus,
@@ -524,17 +525,17 @@ class RoomService {
     return msg;
   }
 
-  undoMove(params: {
+  async undoMove(params: {
     roomCode: string;
     socketId: string;
-  }): {
+  }): Promise<{
     ok: boolean;
     error?: string;
     room?: GameRoom;
     side?: 'white' | 'black';
     undosRemaining?: number;
     pliesUndone?: number;
-  } {
+  }> {
     const room = this.rooms.get(params.roomCode.toUpperCase());
     if (!room) return { ok: false, error: 'Room not found' };
     if (room.status !== 'active') return { ok: false, error: 'Game is not active' };
@@ -581,6 +582,13 @@ class RoomService {
     seat.undosRemaining -= 1;
     room.drawOfferFrom = null;
     room.lastTurnStartedAt = Date.now();
+
+    await deleteMovesAfter({
+      gameId: room.gameId,
+      remainingMoveCount: room.moveHistory.length,
+      currentFen: room.chess.fen(),
+      pgn: room.chess.pgn(),
+    });
 
     return {
       ok: true,

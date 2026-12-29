@@ -83,6 +83,7 @@ export const ComputerGamePage: React.FC = () => {
   } | null>(null);
 
   const [confirmAction, setConfirmAction] = useState<'resign' | 'newgame' | null>(null);
+  const [resultDismissed, setResultDismissed] = useState(false);
 
   // Initialize Stockfish engine on mount
   useEffect(() => {
@@ -148,6 +149,7 @@ export const ComputerGamePage: React.FC = () => {
         // Non-blocking if backend is offline
       }
 
+      setResultDismissed(false);
       setGameResult({
         outcome,
         reason,
@@ -262,6 +264,7 @@ export const ComputerGamePage: React.FC = () => {
     setWhiteTimeMs(initialMs);
     setBlackTimeMs(initialMs);
     setGameResult(null);
+    setResultDismissed(false);
     setPhase('playing');
 
     soundManager.playGameStart();
@@ -693,23 +696,59 @@ export const ComputerGamePage: React.FC = () => {
           <div className="hidden lg:block">{renderPlayerCard(bottomSide)}</div>
 
           {/* Match Status Pill */}
-          <GlassCard className="p-4 flex items-center justify-between border border-white/10">
-            <div>
-              <p className="text-xs text-slate-400 uppercase tracking-wider">Match Status</p>
-              <p className="text-sm font-bold text-white mt-0.5">
-                {gameResult
-                  ? `Finished (${gameResult.reason})`
-                  : aiThinking
-                    ? 'Chess AI is calculating...'
-                    : currentTurn === playerSide
-                      ? 'Your Turn'
-                      : "AI's Turn"}
-              </p>
+          <GlassCard className="p-4 border border-white/10 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-400 uppercase tracking-wider">Match Status</p>
+                <p className="text-sm font-bold text-white mt-0.5">
+                  {gameResult
+                    ? `Finished (${gameResult.reason})`
+                    : aiThinking
+                      ? 'Chess AI is calculating...'
+                      : currentTurn === playerSide
+                        ? 'Your Turn'
+                        : "AI's Turn"}
+                </p>
+              </div>
+              {chessRef.current.inCheck() && !gameResult && (
+                <span className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-xs font-bold text-rose-200 animate-pulse">
+                  CHECK
+                </span>
+              )}
             </div>
-            {chessRef.current.inCheck() && !gameResult && (
-              <span className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-xs font-bold text-rose-200 animate-pulse">
-                CHECK
-              </span>
+
+            {gameResult && resultDismissed && (
+              <div className="space-y-2.5 pt-1">
+                {moveHistory.length > 0 && (() => {
+                  const finalMove = moveHistory[moveHistory.length - 1];
+                  return (
+                    <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 px-3 py-2 text-xs text-cyan-100 flex items-center justify-between">
+                      <span className="text-slate-300">Last move</span>
+                      <span className="font-mono font-bold">
+                        {finalMove.san} ({finalMove.from} → {finalMove.to})
+                      </span>
+                    </div>
+                  );
+                })()}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <GlassButton
+                    variant="primary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={startNewGame}
+                  >
+                    Play Again
+                  </GlassButton>
+                  <GlassButton
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setResultDismissed(false)}
+                  >
+                    Show Result
+                  </GlassButton>
+                </div>
+              </div>
             )}
           </GlassCard>
 
@@ -823,7 +862,7 @@ export const ComputerGamePage: React.FC = () => {
 
       {/* Result Modal */}
       <GameResultModal
-        open={Boolean(gameResult)}
+        open={Boolean(gameResult) && !resultDismissed}
         outcome={gameResult?.outcome || 'draw'}
         reason={gameResult?.reason || ''}
         totalMoves={moveHistory.length}
@@ -832,6 +871,7 @@ export const ComputerGamePage: React.FC = () => {
         primaryLabel="Play Again"
         onPrimaryAction={startNewGame}
         onBackHome={() => navigate('/')}
+        onClose={() => setResultDismissed(true)}
       />
     </div>
   );

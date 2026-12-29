@@ -48,16 +48,37 @@ export const MoveHistory: React.FC<MoveHistoryProps> = ({
           </div>
         ) : (
           <div className="space-y-1 text-xs sm:text-sm font-mono">
-            {pairs.map((pair) => (
-              <div
-                key={pair.num}
-                className="grid grid-cols-[36px_1fr_1fr] items-center rounded-lg px-2 py-1 odd:bg-white/[0.03]"
-              >
-                <span className="text-slate-500">{pair.num}.</span>
-                <span className="text-slate-100 font-medium">{pair.white?.san || ''}</span>
-                <span className="text-cyan-200 font-medium">{pair.black?.san || ''}</span>
-              </div>
-            ))}
+            {pairs.map((pair, idx) => {
+              const isLastPair = idx === pairs.length - 1;
+              const whiteIsLast = isLastPair && !pair.black && Boolean(pair.white);
+              const blackIsLast = isLastPair && Boolean(pair.black);
+              return (
+                <div
+                  key={pair.num}
+                  className="grid grid-cols-[36px_1fr_1fr] items-center rounded-lg px-2 py-1 odd:bg-white/[0.03]"
+                >
+                  <span className="text-slate-500">{pair.num}.</span>
+                  <span
+                    className={`font-medium w-fit ${
+                      whiteIsLast
+                        ? 'bg-cyan-500/20 text-cyan-200 px-1.5 py-0.5 rounded'
+                        : 'text-slate-100'
+                    }`}
+                  >
+                    {pair.white?.san || ''}
+                  </span>
+                  <span
+                    className={`font-medium w-fit ${
+                      blackIsLast
+                        ? 'bg-cyan-500/20 text-cyan-200 px-1.5 py-0.5 rounded'
+                        : 'text-cyan-200'
+                    }`}
+                  >
+                    {pair.black?.san || ''}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

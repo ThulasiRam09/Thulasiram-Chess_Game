@@ -220,29 +220,34 @@ export function registerChessSockets(io: Server): void {
 
     socket.on(
       'game:undo',
-      (payload: { roomCode: string }, ack?: (res: unknown) => void) => {
-        const result = roomService.undoMove({
-          roomCode: payload?.roomCode || '',
-          socketId: socket.id,
-        });
+      async (payload: { roomCode: string }, ack?: (res: unknown) => void) => {
+        try {
+          const result = await roomService.undoMove({
+            roomCode: payload?.roomCode || '',
+            socketId: socket.id,
+          });
 
-        if (!result.ok || !result.room) {
-          ack?.({ ok: false, error: result.error || 'Could not undo move' });
-          return;
+          if (!result.ok || !result.room) {
+            ack?.({ ok: false, error: result.error || 'Could not undo move' });
+            return;
+          }
+
+          const serialized = roomService.serializeRoom(result.room);
+          io.to(result.room.roomCode).emit('game:state', serialized);
+          socket.to(result.room.roomCode).emit('game:undone', {
+            side: result.side,
+            undosRemaining: result.undosRemaining,
+          });
+          ack?.({
+            ok: true,
+            undosRemaining: result.undosRemaining,
+            pliesUndone: result.pliesUndone,
+            state: serialized,
+          });
+        } catch (err) {
+          console.error('[Socket game:undo]', err);
+          ack?.({ ok: false, error: 'Failed to undo move' });
         }
-
-        const serialized = roomService.serializeRoom(result.room);
-        io.to(result.room.roomCode).emit('game:state', serialized);
-        socket.to(result.room.roomCode).emit('game:undone', {
-          side: result.side,
-          undosRemaining: result.undosRemaining,
-        });
-        ack?.({
-          ok: true,
-          undosRemaining: result.undosRemaining,
-          pliesUndone: result.pliesUndone,
-          state: serialized,
-        });
       }
     );
 

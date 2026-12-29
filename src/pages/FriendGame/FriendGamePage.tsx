@@ -204,6 +204,8 @@ export const FriendGamePage: React.FC = () => {
         if (state.inCheck) soundManager.playCheck();
         else if (latest.san.includes('x')) soundManager.playCapture();
         else soundManager.playMove();
+      } else if (state.moveHistory.length < prevMoveCountRef.current) {
+        soundManager.playMove();
       }
       prevMoveCountRef.current = state.moveHistory.length;
       setRoomState(state);
@@ -1031,17 +1033,40 @@ export const FriendGamePage: React.FC = () => {
             )}
 
             {roomState.status === 'completed' && resultDismissed && (
-              <GlassButton
-                variant="primary"
-                size="sm"
-                className="w-full"
-                disabled={iRequestedRematch}
-                onClick={() =>
-                  getSocket().emit('game:rematch_request', { roomCode: roomState.roomCode })
-                }
-              >
-                {rematchLabel}
-              </GlassButton>
+              <div className="space-y-2.5 pt-1">
+                {roomState.moveHistory.length > 0 && (() => {
+                  const finalMove = roomState.moveHistory[roomState.moveHistory.length - 1];
+                  return (
+                    <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 px-3 py-2 text-xs text-cyan-100 flex items-center justify-between">
+                      <span className="text-slate-300">Last move</span>
+                      <span className="font-mono font-bold">
+                        {finalMove.san} ({finalMove.from} → {finalMove.to})
+                      </span>
+                    </div>
+                  );
+                })()}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <GlassButton
+                    variant="primary"
+                    size="sm"
+                    className="flex-1"
+                    disabled={iRequestedRematch}
+                    onClick={() =>
+                      getSocket().emit('game:rematch_request', { roomCode: roomState.roomCode })
+                    }
+                  >
+                    {rematchLabel}
+                  </GlassButton>
+                  <GlassButton
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setResultDismissed(false)}
+                  >
+                    Show Result
+                  </GlassButton>
+                </div>
+              </div>
             )}
           </GlassCard>
 
@@ -1182,6 +1207,7 @@ export const FriendGamePage: React.FC = () => {
           setResultDismissed(true);
           navigate('/');
         }}
+        onClose={() => setResultDismissed(true)}
       />
     </div>
   );

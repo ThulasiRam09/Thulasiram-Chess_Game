@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Home, RotateCcw, Trophy, Handshake } from 'lucide-react';
+import { Award, Eye, Home, RotateCcw, Trophy, Handshake, X } from 'lucide-react';
 import { GlassButton } from '../Buttons/GlassButton';
 import { formatDuration } from '../../utils/chessHelpers';
 
@@ -15,6 +15,7 @@ interface GameResultModalProps {
   primaryDisabled?: boolean;
   onPrimaryAction: () => void;
   onBackHome: () => void;
+  onClose?: () => void;
 }
 
 export const GameResultModal: React.FC<GameResultModalProps> = ({
@@ -28,7 +29,17 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
   primaryDisabled = false,
   onPrimaryAction,
   onBackHome,
+  onClose,
 }) => {
+  useEffect(() => {
+    if (!open || !onClose) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
   const title =
     outcome === 'win' ? 'You Won!' : outcome === 'loss' ? 'You Lost!' : 'Draw!';
 
@@ -47,16 +58,34 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4"
+          onClick={() => onClose?.()}
+          className={`fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4 ${
+            onClose ? 'cursor-pointer' : ''
+          }`}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
-            className="double-bezel-outer max-w-md w-full"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            className="double-bezel-outer max-w-md w-full cursor-default"
           >
-            <div className="double-bezel-inner p-6 sm:p-7 text-center space-y-5">
+            <div className="relative double-bezel-inner p-6 sm:p-7 text-center space-y-5">
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close and view board"
+                  title="Close and view board"
+                  className="absolute top-4 right-4 p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-slate-300 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+
               <div
                 className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${iconTone} flex items-center justify-center mx-auto`}
               >
@@ -117,6 +146,23 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
                   Back to Home
                 </GlassButton>
               </div>
+
+              {onClose && (
+                <div className="space-y-1.5">
+                  <GlassButton
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    icon={<Eye className="w-4 h-4" />}
+                    onClick={onClose}
+                  >
+                    Close & View Final Board
+                  </GlassButton>
+                  <p className="text-[11px] text-slate-400">
+                    Click anywhere outside to view the board
+                  </p>
+                </div>
+              )}
             </div>
           </motion.div>
         </motion.div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChessPieceSvg } from './ChessPieceSvg';
@@ -39,6 +39,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     to: Square;
     color: PieceColor;
   } | null>(null);
+
+  useEffect(() => {
+    setSelectedSquare(null);
+    setPendingPromotion(null);
+  }, [fen]);
 
   // Pointer drag state
   const [dragState, setDragState] = useState<{
@@ -272,7 +277,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     {isLastMove && (
                       <span
                         className="absolute inset-0 pointer-events-none"
-                        style={{ backgroundColor: theme.lastMoveOverlay }}
+                        style={{
+                          backgroundColor: theme.lastMoveOverlay,
+                          boxShadow:
+                            lastMove?.to === square
+                              ? 'inset 0 0 0 2px rgba(250, 204, 21, 0.75)'
+                              : undefined,
+                        }}
                       />
                     )}
 
