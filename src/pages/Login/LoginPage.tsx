@@ -6,7 +6,13 @@ import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { api, getBackendOrigin, resolveGoogleOAuthUrl, type AuthProvidersResponse } from '../../services/api';
+import {
+  api,
+  getBackendOrigin,
+  resolveGoogleOAuthUrl,
+  sanitizeNextPath,
+  type AuthProvidersResponse,
+} from '../../services/api';
 
 function getOAuthErrorMessage(code: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -38,11 +44,22 @@ export const LoginPage: React.FC = () => {
   const { showToast } = useToast();
   const justSubmittedRef = useRef(false);
 
+  const nextPath = sanitizeNextPath(params.get('next'));
+  const reason = params.get('reason');
+  const inviteCodeMatch = nextPath.match(/^\/(?:game|play\/friend)\/([A-Za-z0-9]{6})(?:\/|$)/);
+  const inviteRoomCode = inviteCodeMatch ? inviteCodeMatch[1].toUpperCase() : '';
+  const friendsNotice =
+    reason === 'friends_auth_required'
+      ? inviteRoomCode
+        ? `Sign in with Google or Email to join room ${inviteRoomCode} and start your match! Without signing in, you can still play against Stockfish AI.`
+        : 'Sign in with Google or Email to play with friends. Without signing in, you can still play against Stockfish AI.'
+      : '';
+
   useEffect(() => {
     if (isAuthenticated && !justSubmittedRef.current) {
-      navigate('/', { replace: true });
+      navigate(nextPath || '/', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, nextPath]);
 
   const [identifier, setIdentifier] = useState(
     () => localStorage.getItem('chess_arena_remember_user') || ''
@@ -71,12 +88,17 @@ export const LoginPage: React.FC = () => {
     if (oauthLoading) return;
     setError('');
     setOauthLoading(true);
-    const result = await resolveGoogleOAuthUrl(providers);
+    const result = await resolveGoogleOAuthUrl(providers, nextPath);
     if (result.providers) setProviders(result.providers);
     if (!result.ok || !result.url) {
       setError(result.error || 'Google Sign-In is unavailable right now.');
       setOauthLoading(false);
       return;
+    }
+    if (nextPath) {
+      sessionStorage.setItem('chess_arena_post_auth_redirect', nextPath);
+    } else {
+      sessionStorage.removeItem('chess_arena_post_auth_redirect');
     }
     window.location.assign(result.url);
   };
@@ -105,7 +127,7 @@ export const LoginPage: React.FC = () => {
         localStorage.removeItem('chess_arena_remember_user');
       }
       showToast(`Welcome back, ${user.username}!`, 'success');
-      navigate('/', { replace: true });
+      navigate(nextPath || '/', { replace: true });
     } catch (err) {
       justSubmittedRef.current = false;
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -133,6 +155,12 @@ export const LoginPage: React.FC = () => {
                 Sign in to sync your rating, custom themes, and match history.
               </p>
             </div>
+
+            {friendsNotice && (
+              <div className="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-3.5 py-2.5 text-xs text-cyan-100 leading-relaxed">
+                {friendsNotice}
+              </div>
+            )}
 
             {/* Google Sign-In */}
             <button
@@ -262,18 +290,24 @@ export const LoginPage: React.FC = () => {
               <span>
                 New to Chess Arena?{' '}
                 <Link
-                  to="/register"
+                  to={
+                    nextPath
+                      ? `/register?next=${encodeURIComponent(nextPath)}${
+                          reason ? `&reason=${encodeURIComponent(reason)}` : ''
+                        }`
+                      : '/register'
+                  }
                   className="text-cyan-300 hover:text-cyan-200 font-semibold"
                 >
                   Sign Up
                 </Link>
               </span>
               <Link
-                to="/play"
+                to="/play/computer"
                 className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5 text-violet-300" />
-                Continue as Guest
+                Play vs AI as Guest
               </Link>
             </div>
           </div>

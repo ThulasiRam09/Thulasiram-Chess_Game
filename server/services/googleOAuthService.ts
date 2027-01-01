@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 interface StateEntry {
   callbackUrl: string;
   frontendUrl: string;
+  nextPath: string;
   createdAt: number;
 }
 
@@ -14,7 +15,14 @@ export interface ExchangeEntry {
   authMethod: 'google';
   onboardingMessage: string;
   emailSent: boolean;
+  nextPath: string;
   createdAt: number;
+}
+
+export function sanitizeNextPath(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  return trimmed.startsWith('/') && !trimmed.startsWith('//') ? trimmed : '';
 }
 
 export interface GoogleUserInfo {
@@ -65,10 +73,12 @@ export function createGoogleAuthorizationUrl(req: Request): string {
   const state = crypto.randomBytes(24).toString('hex');
   const callbackUrl = resolveCallbackUrl(req);
   const frontendUrl = resolveFrontendUrl(req);
+  const nextPath = sanitizeNextPath(String(req.query.next || ''));
 
   stateStore.set(state, {
     callbackUrl,
     frontendUrl,
+    nextPath,
     createdAt: Date.now(),
   });
 

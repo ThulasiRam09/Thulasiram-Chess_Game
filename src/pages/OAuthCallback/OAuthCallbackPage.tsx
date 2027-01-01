@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../../services/api';
+import { api, sanitizeNextPath } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { GlassCard } from '../../components/GlassCard/GlassCard';
@@ -14,6 +14,7 @@ interface OAuthExchangeResult {
   onboardingMessage?: string;
   emailConfigured?: boolean;
   emailSent?: boolean;
+  nextPath?: string;
 }
 
 // Deduplicates single-use OAuth code exchanges across React 18 StrictMode double-mounts.
@@ -62,15 +63,23 @@ export const OAuthCallbackPage: React.FC = () => {
           'success',
           res.onboardingMessage
         );
-        navigate('/', {
+        const savedNext = sessionStorage.getItem('chess_arena_post_auth_redirect');
+        sessionStorage.removeItem('chess_arena_post_auth_redirect');
+        const target =
+          sanitizeNextPath(res.nextPath) || sanitizeNextPath(savedNext) || '/';
+
+        navigate(target, {
           replace: true,
-          state: {
-            onboarding: res.isNewUser,
-            onboardingMessage: res.onboardingMessage,
-            authMethod: res.authMethod,
-            emailConfigured: res.emailConfigured,
-            emailSent: res.emailSent,
-          },
+          state:
+            target === '/'
+              ? {
+                  onboarding: res.isNewUser,
+                  onboardingMessage: res.onboardingMessage,
+                  authMethod: res.authMethod,
+                  emailConfigured: res.emailConfigured,
+                  emailSent: res.emailSent,
+                }
+              : undefined,
         });
       })
       .catch(() => {

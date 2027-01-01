@@ -28,8 +28,15 @@ export interface AuthProvidersResponse {
   };
 }
 
+export function sanitizeNextPath(raw?: string | null): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  return trimmed.startsWith('/') && !trimmed.startsWith('//') ? trimmed : '';
+}
+
 export async function resolveGoogleOAuthUrl(
-  cachedProviders?: AuthProvidersResponse | null
+  cachedProviders?: AuthProvidersResponse | null,
+  nextPath?: string
 ): Promise<{
   ok: boolean;
   providers: AuthProvidersResponse | null;
@@ -55,10 +62,12 @@ export async function resolveGoogleOAuthUrl(
   }
 
   const authPath = providers?.google?.authorizationUrl || '/api/auth/google';
+  const safeNext = sanitizeNextPath(nextPath);
+  const query = safeNext ? `?next=${encodeURIComponent(safeNext)}` : '';
   return {
     ok: true,
     providers,
-    url: `${getBackendOrigin()}${authPath}`,
+    url: `${getBackendOrigin()}${authPath}${query}`,
   };
 }
 
@@ -129,9 +138,10 @@ export const api = {
       onboardingMessage?: string;
       emailConfigured?: boolean;
       emailSent?: boolean;
+      nextPath?: string;
     }>(`/auth/oauth2/success?code=${encodeURIComponent(code)}`),
 
-  me: () => request<{ user: UserProfile }>('/auth/me'),
+  me: () => request<{ user: UserProfile; token?: string }>('/auth/me'),
 
   getProfile: () =>
     request<{ user: UserProfile; history: MatchHistoryItem[] }>('/users/profile'),

@@ -74,6 +74,14 @@ export function registerChessSockets(io: Server): void {
             payload?.playerName,
             payload?.authToken
           );
+          if (!identity.playerId) {
+            ack?.({
+              ok: false,
+              error: 'Please sign in to play with friends.',
+              authRequired: true,
+            });
+            return;
+          }
           const colorPreference =
             payload?.colorPreference === 'white' ||
             payload?.colorPreference === 'black' ||
@@ -133,6 +141,14 @@ export function registerChessSockets(io: Server): void {
             payload?.playerName,
             payload?.authToken
           );
+          if (!identity.playerId) {
+            ack?.({
+              ok: false,
+              error: 'Please sign in to play with friends.',
+              authRequired: true,
+            });
+            return;
+          }
           const result = await roomService.joinRoom({
             roomCode: payload.roomCode,
             socketId: socket.id,

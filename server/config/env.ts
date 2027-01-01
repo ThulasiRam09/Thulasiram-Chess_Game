@@ -34,7 +34,7 @@ export const env = {
     '',
   renderExternalUrl,
   jwtSecret: clean(process.env.JWT_SECRET) || 'chess_arena_dev_secret_key_change_in_prod',
-  jwtExpiresIn: clean(process.env.JWT_EXPIRES_IN) || '7d',
+  jwtExpiresIn: clean(process.env.JWT_EXPIRES_IN) || '90d',
   databaseUrl: clean(process.env.DATABASE_URL),
   googleClientId: clean(process.env.GOOGLE_CLIENT_ID),
   googleClientSecret: clean(process.env.GOOGLE_CLIENT_SECRET),

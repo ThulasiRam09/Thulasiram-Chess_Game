@@ -127,8 +127,10 @@ export const HomePage: React.FC = () => {
       title: 'Play With Friends',
       description: 'Create private rooms with instant 6-character codes and challenge your friends online in real time.',
       icon: Users,
-      to: '/play/friend',
-      cta: 'Create or Join Room',
+      to: isAuthenticated
+        ? '/play/friend'
+        : '/login?reason=friends_auth_required&next=%2Fplay%2Ffriend',
+      cta: isAuthenticated ? 'Create or Join Room' : 'Sign In to Play',
       glow: 'from-sky-500/20 to-cyan-500/10 text-cyan-300',
     },
     {
@@ -434,13 +436,13 @@ export const HomePage: React.FC = () => {
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link to="/play">
+            <Link to="/play/computer">
               <GlassButton
                 variant="primary"
                 size="lg"
                 icon={<Crown className="w-5 h-5" />}
               >
-                Continue as Guest
+                Play vs AI (Guest)
               </GlassButton>
             </Link>
             <Link to="/register">
@@ -454,6 +456,9 @@ export const HomePage: React.FC = () => {
               </GlassButton>
             </Link>
           </div>
+          <p className="text-xs text-slate-400">
+            Guests can play against Stockfish AI. Sign in to play with friends, save ratings, and keep match replays.
+          </p>
 
           <div className="flex flex-wrap items-center gap-6 pt-3 text-xs sm:text-sm text-slate-400">
             <span className="flex items-center gap-2">

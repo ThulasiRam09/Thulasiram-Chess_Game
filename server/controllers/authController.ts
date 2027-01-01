@@ -160,7 +160,12 @@ export async function me(req: AuthenticatedRequest, res: Response, next: NextFun
     if (!user) {
       throw new ApiError(404, 'User not found');
     }
-    res.json({ user });
+    const token = signToken({
+      userId: user.id,
+      username: user.username,
+      email: user.email,
+    });
+    res.json({ user, token });
   } catch (err) {
     next(err);
   }
@@ -318,6 +323,7 @@ export async function handleGoogleOAuthCallback(req: Request, res: Response): Pr
       authMethod: 'google',
       onboardingMessage,
       emailSent,
+      nextPath: stateData.nextPath,
     });
 
     res.redirect(`${frontendUrl}/auth/oauth2/callback?code=${encodeURIComponent(exchangeCode)}`);
@@ -358,6 +364,7 @@ export async function exchangeOAuthSuccess(
       onboardingMessage: entry.onboardingMessage,
       emailConfigured: isEmailConfigured(),
       emailSent: entry.emailSent,
+      nextPath: entry.nextPath,
     });
   } catch (err) {
     next(err);

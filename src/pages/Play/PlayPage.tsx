@@ -1,11 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Bot, Cpu, Globe2, Shield, Users } from 'lucide-react';
+import { ArrowRight, Bot, Cpu, Globe2, Lock, Shield, Users } from 'lucide-react';
 import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
+import { useAuth } from '../../context/AuthContext';
 
 export const PlayPage: React.FC = () => {
+  const { isAuthenticated } = useAuth();
+  const friendHref = isAuthenticated
+    ? '/play/friend'
+    : '/login?reason=friends_auth_required&next=%2Fplay%2Ffriend';
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
       <motion.div
@@ -104,21 +109,29 @@ export const PlayPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h2 className="text-2xl font-bold text-white">Play With Friend</h2>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-2xl font-bold text-white">Play With Friend</h2>
+                    {!isAuthenticated && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-semibold text-amber-200">
+                        <Lock className="w-3 h-3" />
+                        Sign In Required
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-slate-300 mt-2 leading-relaxed">
                     Invite a friend and enjoy a real-time chess match across browsers or devices with server-validated rules.
                   </p>
                 </div>
               </div>
 
-              <Link to="/play/friend" className="block">
+              <Link to={friendHref} className="block">
                 <GlassButton
                   variant="primary"
                   size="lg"
                   className="w-full"
-                  icon={<Shield className="w-4 h-4" />}
+                  icon={isAuthenticated ? <Shield className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 >
-                  Play With Friend
+                  {isAuthenticated ? 'Play With Friend' : 'Sign In to Play With Friend'}
                 </GlassButton>
               </Link>
             </div>

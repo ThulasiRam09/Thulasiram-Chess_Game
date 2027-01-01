@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -27,6 +27,7 @@ import { MoveHistory } from '../../components/MoveHistory/MoveHistory';
 import { GameResultModal } from '../../components/GameResult/GameResultModal';
 import { ConfirmModal } from '../../components/Modal/ConfirmModal';
 import { BoardCustomizer } from '../../components/Customization/BoardCustomizer';
+import { LoadingScreen } from '../../components/Effects/LoadingScreen';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useToast } from '../../context/ToastContext';
@@ -47,7 +48,8 @@ type ColorPref = 'white' | 'black' | 'random';
 export const FriendGamePage: React.FC = () => {
   const { roomCode: routeRoomCode } = useParams<{ roomCode?: string }>();
   const navigate = useNavigate();
-  const { user, refreshUser } = useAuth();
+  const location = useLocation();
+  const { user, isAuthenticated, loading: authLoading, refreshUser } = useAuth();
   const { soundEnabled, toggleSound } = useSettings();
   const { showToast } = useToast();
 
@@ -118,37 +120,53 @@ export const FriendGamePage: React.FC = () => {
     lastSyncRef.current = Date.now();
   }, []);
 
-  // Attempt automatic reconnect if user refreshed an active room URL
+  // Attempt automatic join / reconnect when authenticated user visits an invite link or refreshes an active room URL
+  const autoJoinedCodeRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!routeRoomCode || roomState) return;
-    const savedToken = sessionStorage.getItem(`chess_arena_room_${routeRoomCode.toUpperCase()}`);
-    if (!savedToken) return;
+    if (!isAuthenticated || !routeRoomCode || roomState) return;
+    const code = routeRoomCode.trim().toUpperCase();
+    if (code.length !== 6) return;
+    if (autoJoinedCodeRef.current === code) return;
+    autoJoinedCodeRef.current = code;
+
+    const savedToken = sessionStorage.getItem(`chess_arena_room_${code}`) || undefined;
+    setBusyAction('join');
+    setJoinError('');
 
     const socket = getSocket();
     socket.emit(
       'room:join',
       {
-        roomCode: routeRoomCode.toUpperCase(),
+        roomCode: code,
         playerName: guestName || user?.username,
         sessionToken: savedToken,
         authToken: localStorage.getItem('chess_arena_token') || undefined,
       },
       (res: {
         ok: boolean;
+        error?: string;
+        roomCode?: string;
         assignedColor?: PlayerSide;
         sessionToken?: string;
         state?: MultiplayerGameState;
       }) => {
+        setBusyAction(null);
         if (res?.ok && res.state && res.assignedColor) {
+          if (res.sessionToken) {
+            sessionStorage.setItem(`chess_arena_room_${code}`, res.sessionToken);
+          }
           setMySide(res.assignedColor);
           setOrientation(res.assignedColor);
           setRoomState(res.state);
           prevMoveCountRef.current = res.state.moveHistory.length;
           syncClocksFromServer(res.state);
+        } else if (res?.error) {
+          setJoinError(res.error);
+          showToast(res.error, 'error');
         }
       }
     );
-  }, [routeRoomCode, roomState, guestName, user?.username, syncClocksFromServer]);
+  }, [isAuthenticated, routeRoomCode, roomState, guestName, user?.username, syncClocksFromServer, showToast]);
 
   // Socket event listeners
   useEffect(() => {
@@ -497,6 +515,20 @@ export const FriendGamePage: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
+  // Require sign-in before creating or joining Friend Multiplayer rooms
+  if (authLoading) {
+    return <LoadingScreen label="Checking your session..." />;
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        to={`/login?reason=friends_auth_required&next=${encodeURIComponent(location.pathname)}`}
+        replace
+      />
+    );
+  }
+
   // Lobby View (Create / Join)
   if (!roomState) {
     return (
@@ -509,25 +541,6 @@ export const FriendGamePage: React.FC = () => {
           <ArrowLeft className="w-4 h-4" />
           Back to Play Modes
         </button>
-
-        {!user && (
-          <GlassCard className="p-4 sm:p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-white/12">
-            <div>
-              <p className="text-sm font-semibold text-white">Playing as Guest</p>
-              <p className="text-xs text-slate-400">
-                Set a display name for your match or log in to track ratings.
-              </p>
-            </div>
-            <input
-              type="text"
-              value={guestName}
-              maxLength={20}
-              onChange={(e) => setGuestName(e.target.value)}
-              placeholder="Enter display name..."
-              className="glass-input rounded-xl px-4 py-2 text-sm w-full sm:w-64"
-            />
-          </GlassCard>
-        )}
 
         <div className="grid md:grid-cols-2 gap-6">
           {/* Option A: Create Room */}
@@ -688,7 +701,7 @@ export const FriendGamePage: React.FC = () => {
 
   // Waiting Room View
   if (roomState.status === 'waiting') {
-    const shareUrl = `${window.location.origin}/play/friend/${roomState.roomCode}`;
+    const shareUrl = `${window.location.origin}/game/${roomState.roomCode}`;
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <GlassCard doubleBezel>

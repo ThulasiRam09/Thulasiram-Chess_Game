@@ -1,25 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Check, Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
 import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { api, resolveGoogleOAuthUrl, type AuthProvidersResponse } from '../../services/api';
+import {
+  api,
+  resolveGoogleOAuthUrl,
+  sanitizeNextPath,
+  type AuthProvidersResponse,
+} from '../../services/api';
 import { AVATAR_PRESETS } from '../../utils/chessHelpers';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { register, isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const justSubmittedRef = useRef(false);
+  const nextPath = sanitizeNextPath(params.get('next'));
+  const reason = params.get('reason');
 
   useEffect(() => {
     if (isAuthenticated && !justSubmittedRef.current) {
-      navigate('/', { replace: true });
+      navigate(nextPath || '/', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, nextPath]);
 
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -44,12 +52,17 @@ export const RegisterPage: React.FC = () => {
     if (oauthLoading) return;
     setError('');
     setOauthLoading(true);
-    const result = await resolveGoogleOAuthUrl(providers);
+    const result = await resolveGoogleOAuthUrl(providers, nextPath);
     if (result.providers) setProviders(result.providers);
     if (!result.ok || !result.url) {
       setError(result.error || 'Google Sign-In is unavailable right now.');
       setOauthLoading(false);
       return;
+    }
+    if (nextPath) {
+      sessionStorage.setItem('chess_arena_post_auth_redirect', nextPath);
+    } else {
+      sessionStorage.removeItem('chess_arena_post_auth_redirect');
     }
     window.location.assign(result.url);
   };
@@ -113,15 +126,19 @@ export const RegisterPage: React.FC = () => {
         'success',
         res.onboardingMessage
       );
-      navigate('/', {
+      const target = nextPath || '/';
+      navigate(target, {
         replace: true,
-        state: {
-          onboarding: true,
-          onboardingMessage: res.onboardingMessage,
-          authMethod: 'local',
-          emailConfigured: res.emailConfigured,
-          emailSent: res.emailSent,
-        },
+        state:
+          target === '/'
+            ? {
+                onboarding: true,
+                onboardingMessage: res.onboardingMessage,
+                authMethod: 'local',
+                emailConfigured: res.emailConfigured,
+                emailSent: res.emailSent,
+              }
+            : undefined,
       });
     } catch (err) {
       justSubmittedRef.current = false;
@@ -379,12 +396,21 @@ export const RegisterPage: React.FC = () => {
             <div className="pt-2.5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
               <span>
                 Have an account?{' '}
-                <Link to="/login" className="text-cyan-300 hover:text-cyan-200 font-semibold">
+                <Link
+                  to={
+                    nextPath
+                      ? `/login?next=${encodeURIComponent(nextPath)}${
+                          reason ? `&reason=${encodeURIComponent(reason)}` : ''
+                        }`
+                      : '/login'
+                  }
+                  className="text-cyan-300 hover:text-cyan-200 font-semibold"
+                >
                   Login
                 </Link>
               </span>
-              <Link to="/play" className="text-slate-300 hover:text-white transition-colors">
-                Continue as Guest
+              <Link to="/play/computer" className="text-slate-300 hover:text-white transition-colors">
+                Play vs AI as Guest
               </Link>
             </div>
           </div>
