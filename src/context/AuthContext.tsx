@@ -45,9 +45,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await api.me();
       setUser(res.user);
       if (res.user.preferences) hydrateFromUser(res.user.preferences);
-    } catch {
-      localStorage.removeItem('chess_arena_token');
-      setUser(null);
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 401 || status === 404) {
+        localStorage.removeItem('chess_arena_token');
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }

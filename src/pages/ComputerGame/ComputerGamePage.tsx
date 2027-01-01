@@ -47,7 +47,7 @@ type ColorChoice = 'white' | 'black' | 'random';
 
 export const ComputerGamePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, refreshUser } = useAuth();
+  const { user, isAuthenticated, refreshUser } = useAuth();
   const { soundEnabled, toggleSound } = useSettings();
   const { showToast } = useToast();
 
@@ -62,6 +62,7 @@ export const ComputerGamePage: React.FC = () => {
   const engineRef = useRef<StockfishEngine | null>(null);
   const matchStartedAtRef = useRef<number>(Date.now());
   const recordedGameRef = useRef<boolean>(false);
+  const playerSideRef = useRef<PlayerSide>('white');
 
   const [playerSide, setPlayerSide] = useState<PlayerSide>('white');
   const [orientation, setOrientation] = useState<PlayerSide>('white');
@@ -112,8 +113,9 @@ export const ComputerGamePage: React.FC = () => {
         1,
         Math.round((Date.now() - matchStartedAtRef.current) / 1000)
       );
+      const activeSide = playerSideRef.current;
       const outcome: 'win' | 'loss' | 'draw' =
-        winner === 'draw' ? 'draw' : winner === playerSide ? 'win' : 'loss';
+        winner === 'draw' ? 'draw' : winner === activeSide ? 'win' : 'loss';
 
       if (reason === 'checkmate') {
         soundManager.playCheckmate();
@@ -121,32 +123,48 @@ export const ComputerGamePage: React.FC = () => {
         soundManager.playGameEnd();
       }
 
+      const payload = {
+        playerColor: activeSide,
+        difficulty,
+        timeControl,
+        winner,
+        resultReason: reason,
+        totalMoves: finalMoves.length,
+        durationSeconds,
+        finalFen: chessRef.current.fen(),
+        pgn: chessRef.current.pgn(),
+        moves: finalMoves.map((m) => ({
+          moveNumber: m.moveNumber,
+          from: m.from,
+          to: m.to,
+          san: m.san,
+          fen: m.fen,
+        })),
+      };
+
       let ratingDelta: number | null = null;
-      try {
-        const res = await api.recordComputerGame({
-          playerColor: playerSide,
-          difficulty,
-          timeControl,
-          winner,
-          resultReason: reason,
-          totalMoves: finalMoves.length,
-          durationSeconds,
-          finalFen: chessRef.current.fen(),
-          pgn: chessRef.current.pgn(),
-          moves: finalMoves.map((m) => ({
-            moveNumber: m.moveNumber,
-            from: m.from,
-            to: m.to,
-            san: m.san,
-            fen: m.fen,
-          })),
-        });
-        if (res.ratingUpdate) {
-          ratingDelta = res.ratingUpdate.ratingDelta;
-          await refreshUser();
+      let saved = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await api.recordComputerGame(payload);
+          if (res.ratingUpdate) {
+            ratingDelta = res.ratingUpdate.ratingDelta;
+          }
+          saved = true;
+          break;
+        } catch (err) {
+          if (attempt === 1) {
+            showToast(
+              'Could not save match result to your profile.',
+              'error',
+              err instanceof Error ? err.message : 'Please check your connection and try again.'
+            );
+          }
         }
-      } catch {
-        // Non-blocking if backend is offline
+      }
+
+      if (saved && isAuthenticated) {
+        await refreshUser().catch(() => undefined);
       }
 
       setResultDismissed(false);
@@ -157,7 +175,7 @@ export const ComputerGamePage: React.FC = () => {
         ratingDelta,
       });
     },
-    [difficulty, playerSide, refreshUser, timeControl]
+    [difficulty, isAuthenticated, refreshUser, showToast, timeControl]
   );
 
   const evaluateGameStatus = useCallback(
@@ -194,7 +212,7 @@ export const ComputerGamePage: React.FC = () => {
       const c = chessRef.current;
       if (c.isGameOver() || recordedGameRef.current) return;
       const turnSide: PlayerSide = c.turn() === 'w' ? 'white' : 'black';
-      if (turnSide === playerSide) return;
+      if (turnSide === playerSideRef.current) return;
 
       setAiThinking(true);
       const uci = await engineRef.current?.getBestMove(c.fen(), difficulty);
@@ -202,7 +220,7 @@ export const ComputerGamePage: React.FC = () => {
 
       if (!uci || recordedGameRef.current) return;
       // Ensure board state hasn't been reset while AI was thinking
-      if ((c.turn() === 'w' ? 'white' : 'black') === playerSide) return;
+      if ((c.turn() === 'w' ? 'white' : 'black') === playerSideRef.current) return;
 
       const from = uci.slice(0, 2) as Square;
       const to = uci.slice(2, 4) as Square;
@@ -233,7 +251,7 @@ export const ComputerGamePage: React.FC = () => {
         // Ignore stale engine response
       }
     },
-    [difficulty, evaluateGameStatus, playerSide]
+    [difficulty, evaluateGameStatus]
   );
 
   const startNewGame = useCallback(() => {
@@ -249,6 +267,7 @@ export const ComputerGamePage: React.FC = () => {
     chessRef.current = fresh;
     recordedGameRef.current = false;
     matchStartedAtRef.current = Date.now();
+    playerSideRef.current = resolvedSide;
 
     const tcMeta = TIME_CONTROLS.find((t) => t.key === timeControl);
     const initialMs = tcMeta?.initialMs ?? null;

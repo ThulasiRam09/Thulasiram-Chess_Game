@@ -312,6 +312,19 @@ export async function updateUserStatsAfterMatch(params: {
   const lossInc = params.outcome === 'loss' ? 1 : 0;
   const drawInc = params.outcome === 'draw' ? 1 : 0;
 
+  const existingStats = await db.queryOne<{ id: string }>(
+    `SELECT id FROM game_statistics WHERE user_id = $1`,
+    [params.userId]
+  );
+
+  if (!existingStats) {
+    await db.execute(
+      `INSERT INTO game_statistics (id, user_id, total_games, wins, losses, draws, rating)
+       VALUES ($1, $2, 0, 0, 0, 0, $3)`,
+      [generateId(), params.userId, currentRating]
+    );
+  }
+
   await db.execute(
     `UPDATE game_statistics
      SET total_games = total_games + 1,

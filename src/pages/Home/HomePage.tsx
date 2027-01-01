@@ -50,10 +50,16 @@ interface OnboardingLocationState {
 }
 
 export const HomePage: React.FC = () => {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, refreshUser } = useAuth();
   const location = useLocation();
   const onboardingState = (location.state as OnboardingLocationState | null) || null;
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshUser().catch(() => undefined);
+    }
+  }, [isAuthenticated, refreshUser]);
 
   const [stats, setStats] = useState<PlatformStats>({
     totalGamesPlayed: 0,

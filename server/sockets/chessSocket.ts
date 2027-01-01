@@ -10,8 +10,12 @@ interface SocketIdentity {
   profilePicture: string;
 }
 
-async function resolveSocketIdentity(socket: Socket, fallbackName?: string): Promise<SocketIdentity> {
-  const token = socket.handshake.auth?.token as string | undefined;
+async function resolveSocketIdentity(
+  socket: Socket,
+  fallbackName?: string,
+  fallbackToken?: string
+): Promise<SocketIdentity> {
+  const token = (socket.handshake.auth?.token as string | undefined) || fallbackToken;
   if (token) {
     const payload = verifyToken(token);
     if (payload) {
@@ -60,11 +64,16 @@ export function registerChessSockets(io: Server): void {
           timeControl?: string;
           playerName?: string;
           sessionToken?: string;
+          authToken?: string;
         },
         ack?: (res: unknown) => void
       ) => {
         try {
-          const identity = await resolveSocketIdentity(socket, payload?.playerName);
+          const identity = await resolveSocketIdentity(
+            socket,
+            payload?.playerName,
+            payload?.authToken
+          );
           const colorPreference =
             payload?.colorPreference === 'white' ||
             payload?.colorPreference === 'black' ||
@@ -109,6 +118,7 @@ export function registerChessSockets(io: Server): void {
           roomCode: string;
           playerName?: string;
           sessionToken?: string;
+          authToken?: string;
         },
         ack?: (res: unknown) => void
       ) => {
@@ -118,7 +128,11 @@ export function registerChessSockets(io: Server): void {
             return;
           }
 
-          const identity = await resolveSocketIdentity(socket, payload?.playerName);
+          const identity = await resolveSocketIdentity(
+            socket,
+            payload?.playerName,
+            payload?.authToken
+          );
           const result = await roomService.joinRoom({
             roomCode: payload.roomCode,
             socketId: socket.id,

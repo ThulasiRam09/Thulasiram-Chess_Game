@@ -4,7 +4,7 @@ import {
   createGameRecord,
   getGameDetailsById,
   getPlatformStats,
-  saveMoveRecord,
+  saveMovesBatch,
 } from '../models/gameModel.js';
 import { updateUserStatsAfterMatch } from '../models/userModel.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
@@ -68,19 +68,17 @@ export async function recordComputerGame(
       status: 'active',
     });
 
-    if (Array.isArray(moves)) {
-      for (const m of moves) {
-        await saveMoveRecord({
-          gameId,
-          playerId: null,
+    if (Array.isArray(moves) && moves.length > 0) {
+      await saveMovesBatch({
+        gameId,
+        moves: moves.map((m) => ({
           moveNumber: m.moveNumber,
           fromSquare: m.from,
           toSquare: m.to,
           san: m.san,
           fenAfterMove: m.fen,
-          pgn: pgn || '',
-        });
-      }
+        })),
+      });
     }
 
     await completeGameRecord({

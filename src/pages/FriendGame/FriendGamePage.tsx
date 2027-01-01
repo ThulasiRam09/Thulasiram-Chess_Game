@@ -131,6 +131,7 @@ export const FriendGamePage: React.FC = () => {
         roomCode: routeRoomCode.toUpperCase(),
         playerName: guestName || user?.username,
         sessionToken: savedToken,
+        authToken: localStorage.getItem('chess_arena_token') || undefined,
       },
       (res: {
         ok: boolean;
@@ -179,6 +180,7 @@ export const FriendGamePage: React.FC = () => {
           roomCode: roomState.roomCode,
           playerName: guestName || user?.username,
           sessionToken: savedToken,
+          authToken: localStorage.getItem('chess_arena_token') || undefined,
         });
       }
     };
@@ -348,6 +350,7 @@ export const FriendGamePage: React.FC = () => {
         colorPreference: colorPref,
         timeControl,
         playerName: cleanName || user?.username,
+        authToken: localStorage.getItem('chess_arena_token') || undefined,
       },
       (res: {
         ok: boolean;
@@ -411,6 +414,7 @@ export const FriendGamePage: React.FC = () => {
         roomCode: code,
         playerName: cleanName || user?.username,
         sessionToken: savedToken,
+        authToken: localStorage.getItem('chess_arena_token') || undefined,
       },
       (res: {
         ok: boolean;

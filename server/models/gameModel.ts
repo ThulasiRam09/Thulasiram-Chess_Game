@@ -90,6 +90,34 @@ export async function saveMoveRecord(params: {
   );
 }
 
+export async function saveMovesBatch(params: {
+  gameId: string;
+  moves: Array<{
+    moveNumber: number;
+    fromSquare: string;
+    toSquare: string;
+    san: string;
+    fenAfterMove: string;
+  }>;
+}): Promise<void> {
+  for (const m of params.moves) {
+    await db.execute(
+      `INSERT INTO moves (id, game_id, player_id, move_number, from_square, to_square, san, fen_after_move)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        generateId(),
+        params.gameId,
+        null,
+        m.moveNumber,
+        m.fromSquare,
+        m.toSquare,
+        m.san,
+        m.fenAfterMove,
+      ]
+    );
+  }
+}
+
 export async function deleteMovesAfter(params: {
   gameId: string;
   remainingMoveCount: number;
