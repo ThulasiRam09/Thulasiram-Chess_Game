@@ -19,7 +19,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useExitGuard } from '../../context/ExitGuardContext';
-import { getAvatarPreset } from '../../utils/chessHelpers';
+import { UserAvatar } from '../Avatar/UserAvatar';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', icon: Home },
@@ -42,8 +42,6 @@ export const Navbar: React.FC = () => {
       safeNavigate(to);
     }
   };
-
-  const avatar = getAvatarPreset(user?.profilePicture);
 
   return (
     <header className="sticky top-0 z-50 px-3 sm:px-6 pt-3">
@@ -120,11 +118,12 @@ export const Navbar: React.FC = () => {
                 to="/profile"
                 className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/15 transition-all"
               >
-                <div
-                  className={`w-7 h-7 rounded-full bg-gradient-to-br ${avatar.gradient} flex items-center justify-center text-sm text-white shadow-inner`}
-                >
-                  {avatar.symbol}
-                </div>
+                <UserAvatar
+                  src={user.profilePicture}
+                  alt={user.username}
+                  className="w-7 h-7 rounded-full shadow-inner"
+                  textClassName="text-sm"
+                />
                 <div className="text-left leading-tight">
                   <span className="text-xs font-semibold text-white block max-w-[100px] truncate">
                     {user.username}

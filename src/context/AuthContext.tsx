@@ -15,7 +15,12 @@ interface AuthContextValue {
     email: string;
     password: string;
     profilePicture?: string;
-  }) => Promise<UserProfile>;
+  }) => Promise<{
+    user: UserProfile;
+    onboardingMessage?: string;
+    emailConfigured?: boolean;
+  }>;
+  completeOAuthLogin: (payload: { token: string; user: UserProfile }) => UserProfile;
   logout: () => void;
   refreshUser: () => Promise<void>;
   setUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
@@ -76,7 +81,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(res.user);
       if (res.user.preferences) hydrateFromUser(res.user.preferences);
       refreshSocketAuth();
-      return res.user;
+      return {
+        user: res.user,
+        onboardingMessage: res.onboardingMessage,
+        emailConfigured: res.emailConfigured,
+      };
+    },
+    [hydrateFromUser]
+  );
+
+  const completeOAuthLogin = useCallback(
+    (payload: { token: string; user: UserProfile }) => {
+      localStorage.setItem('chess_arena_token', payload.token);
+      setUser(payload.user);
+      if (payload.user.preferences) hydrateFromUser(payload.user.preferences);
+      refreshSocketAuth();
+      return payload.user;
     },
     [hydrateFromUser]
   );
@@ -95,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: Boolean(user),
         login,
         register,
+        completeOAuthLogin,
         logout,
         refreshUser,
         setUser,

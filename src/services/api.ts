@@ -9,6 +9,59 @@ import type {
 const API_BASE =
   (import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api` : '/api');
 
+export function getBackendOrigin(): string {
+  const raw = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\//i.test(raw)) {
+    return raw.replace(/\/api$/i, '');
+  }
+  return typeof window !== 'undefined' ? window.location.origin : '';
+}
+
+export interface AuthProvidersResponse {
+  google: {
+    configured: boolean;
+    authorizationUrl: string;
+  };
+  email: {
+    configured: boolean;
+    provider: string;
+  };
+}
+
+export async function resolveGoogleOAuthUrl(
+  cachedProviders?: AuthProvidersResponse | null
+): Promise<{
+  ok: boolean;
+  providers: AuthProvidersResponse | null;
+  url?: string;
+  error?: string;
+}> {
+  let providers = cachedProviders ?? null;
+  if (!providers) {
+    try {
+      providers = await api.getOAuthProviders();
+    } catch {
+      providers = null;
+    }
+  }
+
+  if (providers && providers.google && providers.google.configured === false) {
+    return {
+      ok: false,
+      providers,
+      error:
+        'Google Sign-In is not configured on this server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your environment variables.',
+    };
+  }
+
+  const authPath = providers?.google?.authorizationUrl || '/api/auth/google';
+  return {
+    ok: true,
+    providers,
+    url: `${getBackendOrigin()}${authPath}`,
+  };
+}
+
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('chess_arena_token');
   const headers: Record<string, string> = {
@@ -44,7 +97,12 @@ export const api = {
     password: string;
     profilePicture?: string;
   }) =>
-    request<{ token: string; user: UserProfile }>('/auth/register', {
+    request<{
+      token: string;
+      user: UserProfile;
+      onboardingMessage?: string;
+      emailConfigured?: boolean;
+    }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -54,6 +112,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getOAuthProviders: () => request<AuthProvidersResponse>('/auth/providers'),
+
+  exchangeOAuthCode: (code: string) =>
+    request<{
+      token: string;
+      user: UserProfile;
+      isNewUser: boolean;
+      authMethod: 'google';
+      onboardingMessage?: string;
+      emailConfigured?: boolean;
+    }>(`/auth/oauth2/success?code=${encodeURIComponent(code)}`),
 
   me: () => request<{ user: UserProfile }>('/auth/me'),
 

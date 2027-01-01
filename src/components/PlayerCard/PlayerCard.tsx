@@ -2,7 +2,7 @@ import React from 'react';
 import { Bot, Wifi, WifiOff } from 'lucide-react';
 import { GameTimer } from '../GameTimer/GameTimer';
 import { ChessPieceSvg } from '../ChessBoard/ChessPieceSvg';
-import { getAvatarPreset } from '../../utils/chessHelpers';
+import { UserAvatar } from '../Avatar/UserAvatar';
 import type { PlayerSide } from '../../types/chess';
 
 interface PlayerCardProps {
@@ -32,7 +32,6 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
   connected,
   subtitle,
 }) => {
-  const avatar = getAvatarPreset(avatarId);
   const capturedColor = side === 'white' ? 'b' : 'w';
 
   return (
@@ -50,11 +49,12 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
               <Bot className="w-5 h-5" />
             </div>
           ) : (
-            <div
-              className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatar.gradient} flex items-center justify-center text-lg text-white shadow-lg`}
-            >
-              {avatar.symbol}
-            </div>
+            <UserAvatar
+              src={avatarId}
+              alt={name}
+              className="w-10 h-10 rounded-xl shadow-lg"
+              textClassName="text-lg"
+            />
           )}
           <span
             className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-[#080B14] ${

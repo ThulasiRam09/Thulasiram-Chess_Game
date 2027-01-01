@@ -10,6 +10,7 @@ export interface UserRecord extends DbRow {
   password_hash: string;
   profile_picture: string;
   bio: string;
+  auth_provider?: string;
   rating: number;
   current_streak: number;
   best_streak: number;
@@ -38,6 +39,7 @@ export interface PublicUser {
   email: string;
   profilePicture: string;
   bio: string;
+  authProvider?: string;
   rating: number;
   currentStreak: number;
   bestStreak: number;
@@ -181,14 +183,16 @@ export async function createUser(data: {
   email: string;
   passwordHash: string;
   profilePicture?: string;
+  authProvider?: 'local' | 'google';
 }): Promise<PublicUser> {
   const userId = generateId();
   const statsId = generateId();
   const avatar = data.profilePicture || 'knight-violet';
+  const authProvider = data.authProvider || 'local';
 
   await db.execute(
-    `INSERT INTO users (id, full_name, username, email, password_hash, profile_picture, bio, rating, current_streak, best_streak)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    `INSERT INTO users (id, full_name, username, email, password_hash, profile_picture, bio, auth_provider, rating, current_streak, best_streak)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
       userId,
       (data.fullName || '').trim(),
@@ -197,6 +201,7 @@ export async function createUser(data: {
       data.passwordHash,
       avatar,
       '',
+      authProvider,
       1200,
       0,
       0,
@@ -247,6 +252,7 @@ export async function getPublicUserById(userId: string): Promise<PublicUser | nu
     email: row.email,
     profilePicture: row.profile_picture,
     bio: row.bio || '',
+    authProvider: row.auth_provider || 'local',
     rating: Number(row.rating),
     currentStreak: Number(row.current_streak ?? 0),
     bestStreak: Number(row.best_streak ?? 0),
@@ -435,6 +441,79 @@ export async function getLeaderboard(period: 'daily' | 'weekly' | 'all-time'): P
 
   entries.sort((a, b) => b.wins - a.wins || b.rating - a.rating);
   return entries.slice(0, 50).map((e, idx) => ({ ...e, rank: idx + 1 }));
+}
+
+export async function findOAuthAccount(
+  provider: string,
+  providerSubject: string
+): Promise<{ user_id: string; email: string } | null> {
+  return db.queryOne<{ user_id: string; email: string }>(
+    `SELECT user_id, email FROM oauth_accounts WHERE UPPER(provider) = UPPER($1) AND provider_subject = $2`,
+    [provider, providerSubject]
+  );
+}
+
+export async function linkOAuthAccount(params: {
+  userId: string;
+  provider: string;
+  providerSubject: string;
+  email: string;
+  emailVerified: boolean;
+}): Promise<void> {
+  const existing = await findOAuthAccount(params.provider, params.providerSubject);
+  if (existing) return;
+
+  await db.execute(
+    `INSERT INTO oauth_accounts (id, user_id, provider, provider_subject, email, email_verified)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [
+      generateId(),
+      params.userId,
+      params.provider.toUpperCase(),
+      params.providerSubject,
+      params.email.toLowerCase(),
+      params.emailVerified ? 1 : 0,
+    ]
+  );
+}
+
+export async function generateUniqueUsername(seedName: string, email: string): Promise<string> {
+  const rawSeed = seedName.trim() || email.split('@')[0] || 'player';
+  let base = rawSeed.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20);
+  if (base.length < 3) base = `player${base}`;
+
+  let candidate = base.slice(0, 24);
+  let suffix = 1;
+  while (await findUserByUsername(candidate)) {
+    const tail = String(suffix++);
+    candidate = `${base.slice(0, 24 - tail.length)}${tail}`;
+  }
+  return candidate;
+}
+
+export async function recordEmailDeliveryEvent(params: {
+  recipient: string;
+  templateType: string;
+  provider: string;
+  status: string;
+  errorMessage?: string | null;
+}): Promise<void> {
+  try {
+    await db.execute(
+      `INSERT INTO email_delivery_events (id, recipient, template_type, provider, status, error_message)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        generateId(),
+        params.recipient.toLowerCase(),
+        params.templateType,
+        params.provider,
+        params.status,
+        params.errorMessage ? params.errorMessage.slice(0, 500) : null,
+      ]
+    );
+  } catch (err) {
+    console.warn('[Email] Could not persist email delivery event:', err);
+  }
 }
 
 export async function getUserMatchHistory(userId: string) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -19,17 +19,21 @@ import {
   Play,
   Save,
   Search,
+  Sparkles,
+  Swords,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
 import { ChessBoard } from '../../components/ChessBoard/ChessBoard';
 import { LoadingScreen } from '../../components/Effects/LoadingScreen';
+import { UserAvatar } from '../../components/Avatar/UserAvatar';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
-import { AVATAR_PRESETS, formatDuration, getAvatarPreset } from '../../utils/chessHelpers';
+import { AVATAR_PRESETS, formatDuration } from '../../utils/chessHelpers';
 import type { MatchHistoryItem, UserProfile } from '../../types/chess';
 
 interface ReplayState {
@@ -45,6 +49,14 @@ interface ReplayState {
 export const ProfilePage: React.FC = () => {
   const { user: authUser, isAuthenticated, setUser } = useAuth();
   const { showToast } = useToast();
+  const location = useLocation();
+  const onboardingState = (location.state as {
+    onboarding?: boolean;
+    onboardingMessage?: string;
+    authMethod?: string;
+    emailConfigured?: boolean;
+  } | null) || null;
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile | null>(authUser);
   const [history, setHistory] = useState<MatchHistoryItem[]>([]);
@@ -210,21 +222,72 @@ export const ProfilePage: React.FC = () => {
     );
   }
 
-  const avatar = getAvatarPreset(profile.profilePicture);
-
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+      {/* Onboarding Welcome Banner */}
+      {onboardingState?.onboarding && !onboardingDismissed && (
+        <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }}>
+          <GlassCard className="p-5 sm:p-6 border border-cyan-400/35 bg-gradient-to-r from-violet-500/15 via-slate-900/60 to-cyan-500/15 relative">
+            <button
+              type="button"
+              onClick={() => setOnboardingDismissed(true)}
+              aria-label="Dismiss welcome banner"
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-slate-300 hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pr-8">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-[11px] font-semibold text-cyan-200">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>
+                    {onboardingState.authMethod === 'google'
+                      ? 'Connected with Google'
+                      : 'Welcome to Chess Arena'}
+                  </span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-white">
+                  Welcome aboard, {profile.username}!
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                  {onboardingState.onboardingMessage ||
+                    'Your account is ready — customize your board, challenge Stockfish AI, or invite friends to a match.'}
+                </p>
+                {onboardingState.emailConfigured && (
+                  <p className="text-[11px] text-cyan-300/90">
+                    We sent a welcome onboarding email to {profile.email}.
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <Link to="/play/computer">
+                  <GlassButton variant="primary" size="sm" icon={<Swords className="w-4 h-4" />}>
+                    Play vs AI
+                  </GlassButton>
+                </Link>
+                <Link to="/play/friend">
+                  <GlassButton variant="secondary" size="sm" icon={<Users className="w-4 h-4" />}>
+                    Play with Friend
+                  </GlassButton>
+                </Link>
+              </div>
+            </div>
+          </GlassCard>
+        </motion.div>
+      )}
+
       {/* Header Profile Card */}
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <GlassCard doubleBezel>
           {!editing ? (
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="flex items-center gap-5">
-                <div
-                  className={`w-20 h-20 rounded-3xl bg-gradient-to-br ${avatar.gradient} flex items-center justify-center text-4xl text-white shadow-[0_0_30px_rgba(139,92,246,0.35)] shrink-0`}
-                >
-                  {avatar.symbol}
-                </div>
+                <UserAvatar
+                  src={profile.profilePicture}
+                  alt={profile.username}
+                  className="w-20 h-20 rounded-3xl shadow-[0_0_30px_rgba(139,92,246,0.35)]"
+                  textClassName="text-4xl"
+                />
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
                     <h1 className="text-2xl sm:text-3xl font-bold text-white">

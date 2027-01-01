@@ -55,6 +55,7 @@ export interface UserProfile {
   email: string;
   profilePicture: string;
   bio: string;
+  authProvider?: string;
   rating: number;
   currentStreak: number;
   bestStreak: number;

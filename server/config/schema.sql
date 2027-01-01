@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   profile_picture TEXT NOT NULL DEFAULT '',
   bio TEXT NOT NULL DEFAULT '',
+  auth_provider TEXT NOT NULL DEFAULT 'local',
   rating INTEGER NOT NULL DEFAULT 1200,
   current_streak INTEGER NOT NULL DEFAULT 0,
   best_streak INTEGER NOT NULL DEFAULT 0,
@@ -82,9 +83,32 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS oauth_accounts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  provider_subject TEXT NOT NULL,
+  email TEXT NOT NULL,
+  email_verified INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(provider, provider_subject),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS email_delivery_events (
+  id TEXT PRIMARY KEY,
+  recipient TEXT NOT NULL,
+  template_type TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL,
+  error_message TEXT,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_games_room_code ON games(room_code);
 CREATE INDEX IF NOT EXISTS idx_games_status ON games(status);
 CREATE INDEX IF NOT EXISTS idx_games_completed_at ON games(completed_at);
 CREATE INDEX IF NOT EXISTS idx_moves_game_id ON moves(game_id);
 CREATE INDEX IF NOT EXISTS idx_chat_game_id ON chat_messages(game_id);
 CREATE INDEX IF NOT EXISTS idx_stats_rating ON game_statistics(rating);
+CREATE INDEX IF NOT EXISTS idx_oauth_user_id ON oauth_accounts(user_id);

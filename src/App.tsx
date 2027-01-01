@@ -17,6 +17,7 @@ import { LeaderboardPage } from './pages/Leaderboard/LeaderboardPage';
 import { LearnPage } from './pages/Learn/LearnPage';
 import { LoginPage } from './pages/Login/LoginPage';
 import { RegisterPage } from './pages/Register/RegisterPage';
+import { OAuthCallbackPage } from './pages/OAuthCallback/OAuthCallbackPage';
 import { NotFoundPage } from './pages/NotFound/NotFoundPage';
 
 export function App() {
@@ -45,6 +46,7 @@ export function App() {
                       <Route path="/learn" element={<LearnPage />} />
                       <Route path="/login" element={<LoginPage />} />
                       <Route path="/register" element={<RegisterPage />} />
+                      <Route path="/auth/oauth2/callback" element={<OAuthCallbackPage />} />
                       <Route path="*" element={<NotFoundPage />} />
                     </Routes>
                   </main>

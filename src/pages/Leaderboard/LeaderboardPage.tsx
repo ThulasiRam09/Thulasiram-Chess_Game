@@ -6,7 +6,7 @@ import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
 import { LoadingScreen } from '../../components/Effects/LoadingScreen';
 import { api } from '../../services/api';
-import { getAvatarPreset } from '../../utils/chessHelpers';
+import { UserAvatar } from '../../components/Avatar/UserAvatar';
 import type { LeaderboardEntry } from '../../types/chess';
 
 type Period = 'daily' | 'weekly' | 'all-time';
@@ -121,7 +121,6 @@ export const LeaderboardPage: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
                   {entries.map((entry) => {
-                    const avatar = getAvatarPreset(entry.profilePicture);
                     const rankBadge =
                       entry.rank === 1
                         ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
@@ -141,11 +140,12 @@ export const LeaderboardPage: React.FC = () => {
                         </td>
                         <td className="py-3.5 px-3">
                           <div className="flex items-center gap-3">
-                            <div
-                              className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatar.gradient} flex items-center justify-center text-base text-white shrink-0`}
-                            >
-                              {avatar.symbol}
-                            </div>
+                            <UserAvatar
+                              src={entry.profilePicture}
+                              alt={entry.username}
+                              className="w-9 h-9 rounded-xl"
+                              textClassName="text-base"
+                            />
                             <span className="font-semibold text-white">{entry.username}</span>
                           </div>
                         </td>
