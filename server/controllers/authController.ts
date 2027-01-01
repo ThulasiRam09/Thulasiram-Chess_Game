@@ -19,6 +19,7 @@ import {
   isEmailConfigured,
   resolveEmailProvider,
   sendEmailAsync,
+  sendEmailWithTimeout,
 } from '../services/emailService.js';
 import {
   consumeLoginExchangeCode,
@@ -83,7 +84,7 @@ export async function register(req: Request, res: Response, next: NextFunction):
       username: user.username,
       frontendUrl,
     });
-    sendEmailAsync({
+    const emailSent = await sendEmailWithTimeout({
       to: user.email,
       subject: welcomeMail.subject,
       html: welcomeMail.html,
@@ -103,6 +104,7 @@ export async function register(req: Request, res: Response, next: NextFunction):
       user,
       onboardingMessage,
       emailConfigured: isEmailConfigured(),
+      emailSent,
     });
   } catch (err) {
     next(err);
@@ -276,18 +278,22 @@ export async function handleGoogleOAuthCallback(req: Request, res: Response): Pr
       return;
     }
 
+    let emailSent = false;
     if (isNewUser) {
       const welcomeMail = buildWelcomeEmail({
         displayName: user.fullName || user.username,
         username: user.username,
         frontendUrl,
       });
-      sendEmailAsync({
-        to: user.email,
-        subject: welcomeMail.subject,
-        html: welcomeMail.html,
-        templateType: 'WELCOME',
-      });
+      emailSent = await sendEmailWithTimeout(
+        {
+          to: user.email,
+          subject: welcomeMail.subject,
+          html: welcomeMail.html,
+          templateType: 'WELCOME',
+        },
+        4500
+      );
     } else {
       const signInMail = buildSignInAlertEmail({
         displayName: user.fullName || user.username,
@@ -311,6 +317,7 @@ export async function handleGoogleOAuthCallback(req: Request, res: Response): Pr
       isNewUser,
       authMethod: 'google',
       onboardingMessage,
+      emailSent,
     });
 
     res.redirect(`${frontendUrl}/auth/oauth2/callback?code=${encodeURIComponent(exchangeCode)}`);
@@ -350,6 +357,7 @@ export async function exchangeOAuthSuccess(
       authMethod: entry.authMethod,
       onboardingMessage: entry.onboardingMessage,
       emailConfigured: isEmailConfigured(),
+      emailSent: entry.emailSent,
     });
   } catch (err) {
     next(err);

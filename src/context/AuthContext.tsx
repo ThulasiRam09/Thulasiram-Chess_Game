@@ -19,6 +19,7 @@ interface AuthContextValue {
     user: UserProfile;
     onboardingMessage?: string;
     emailConfigured?: boolean;
+    emailSent?: boolean;
   }>;
   completeOAuthLogin: (payload: { token: string; user: UserProfile }) => UserProfile;
   logout: () => void;
@@ -85,6 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user: res.user,
         onboardingMessage: res.onboardingMessage,
         emailConfigured: res.emailConfigured,
+        emailSent: res.emailSent,
       };
     },
     [hydrateFromUser]

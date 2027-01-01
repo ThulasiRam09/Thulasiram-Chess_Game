@@ -111,6 +111,7 @@ export const RegisterPage: React.FC = () => {
           onboardingMessage: res.onboardingMessage,
           authMethod: 'local',
           emailConfigured: res.emailConfigured,
+          emailSent: res.emailSent,
         },
       });
     } catch (err) {

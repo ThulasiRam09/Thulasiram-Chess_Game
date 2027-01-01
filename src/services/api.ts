@@ -102,6 +102,7 @@ export const api = {
       user: UserProfile;
       onboardingMessage?: string;
       emailConfigured?: boolean;
+      emailSent?: boolean;
     }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -123,6 +124,7 @@ export const api = {
       authMethod: 'google';
       onboardingMessage?: string;
       emailConfigured?: boolean;
+      emailSent?: boolean;
     }>(`/auth/oauth2/success?code=${encodeURIComponent(code)}`),
 
   me: () => request<{ user: UserProfile }>('/auth/me'),

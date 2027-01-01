@@ -55,6 +55,7 @@ export const ProfilePage: React.FC = () => {
     onboardingMessage?: string;
     authMethod?: string;
     emailConfigured?: boolean;
+    emailSent?: boolean;
   } | null) || null;
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
@@ -253,7 +254,7 @@ export const ProfilePage: React.FC = () => {
                   {onboardingState.onboardingMessage ||
                     'Your account is ready — customize your board, challenge Stockfish AI, or invite friends to a match.'}
                 </p>
-                {onboardingState.emailConfigured && (
+                {onboardingState.emailSent && (
                   <p className="text-[11px] text-cyan-300/90">
                     We sent a welcome onboarding email to {profile.email}.
                   </p>

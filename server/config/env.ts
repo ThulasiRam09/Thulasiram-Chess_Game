@@ -41,6 +41,7 @@ export const env = {
   googleCallbackUrl: clean(process.env.GOOGLE_CALLBACK_URL),
   emailProvider: clean(process.env.EMAIL_PROVIDER) || 'auto',
   emailFrom: clean(process.env.EMAIL_FROM),
+  brevoApiKey: clean(process.env.BREVO_API_KEY),
   resendApiKey: clean(process.env.RESEND_API_KEY),
   sendgridApiKey: clean(process.env.SENDGRID_API_KEY),
   smtpHost: clean(process.env.SMTP_HOST),

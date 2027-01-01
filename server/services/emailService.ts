@@ -2,15 +2,16 @@ import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { recordEmailDeliveryEvent } from '../models/userModel.js';
 
-export type EmailProviderMode = 'resend' | 'sendgrid' | 'smtp' | 'none';
+export type EmailProviderMode = 'brevo' | 'resend' | 'sendgrid' | 'smtp' | 'none';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function resolveEmailProvider(): EmailProviderMode {
   const raw = env.emailProvider.toLowerCase();
-  if (raw === 'resend' || raw === 'sendgrid' || raw === 'smtp' || raw === 'none') {
+  if (raw === 'brevo' || raw === 'resend' || raw === 'sendgrid' || raw === 'smtp' || raw === 'none') {
     return raw;
   }
+  if (env.brevoApiKey) return 'brevo';
   if (env.resendApiKey) return 'resend';
   if (env.sendgridApiKey) return 'sendgrid';
   if (env.smtpHost) return 'smtp';
@@ -23,9 +24,21 @@ export function isEmailConfigured(): boolean {
 
 function resolveFromAddress(mode: EmailProviderMode): string {
   if (env.emailFrom) return env.emailFrom;
+  if (mode === 'brevo' && env.smtpUsername) return `Chess Arena <${env.smtpUsername}>`;
   if (mode === 'resend') return 'Chess Arena <onboarding@resend.dev>';
   if (mode === 'smtp' && env.smtpUsername) return `Chess Arena <${env.smtpUsername}>`;
   return 'noreply@chess-arena.com';
+}
+
+function parseFromHeader(sender: string): { name: string; email: string } {
+  const match = sender.match(/^(.*?)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^"|"$/g, '') || 'Chess Arena',
+      email: match[2].trim(),
+    };
+  }
+  return { name: 'Chess Arena', email: sender.trim() };
 }
 
 function escapeHtml(value: string): string {
@@ -129,6 +142,33 @@ export function buildSignInAlertEmail(params: {
   };
 }
 
+async function sendViaBrevo(params: {
+  sender: string;
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<void> {
+  const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    signal: AbortSignal.timeout(8000),
+    headers: {
+      'api-key': env.brevoApiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: parseFromHeader(params.sender),
+      to: [{ email: params.to }],
+      subject: params.subject,
+      htmlContent: params.html,
+    }),
+  });
+  if (!resp.ok) {
+    const body = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 220);
+    throw new Error(`Brevo API returned status ${resp.status}: ${body || '(empty response)'}`);
+  }
+}
+
 async function sendViaResend(params: {
   sender: string;
   to: string;
@@ -137,6 +177,7 @@ async function sendViaResend(params: {
 }): Promise<void> {
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: `Bearer ${env.resendApiKey}`,
       'Content-Type': 'application/json',
@@ -160,15 +201,17 @@ async function sendViaSendGrid(params: {
   subject: string;
   html: string;
 }): Promise<void> {
+  const parsedFrom = parseFromHeader(params.sender);
   const resp = await fetch('https://api.sendgrid.com/v3/mail/send', {
     method: 'POST',
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: `Bearer ${env.sendgridApiKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
       personalizations: [{ to: [{ email: params.to }] }],
-      from: { email: params.sender, name: 'Chess Arena' },
+      from: { email: parsedFrom.email, name: parsedFrom.name },
       subject: params.subject,
       content: [{ type: 'text/html', value: params.html }],
     }),
@@ -189,6 +232,9 @@ async function sendViaSmtp(params: {
     host: env.smtpHost,
     port: env.smtpPort,
     secure: env.smtpPort === 465,
+    connectionTimeout: 6000,
+    greetingTimeout: 6000,
+    socketTimeout: 8000,
     auth:
       env.smtpUsername && env.smtpPassword
         ? { user: env.smtpUsername, pass: env.smtpPassword }
@@ -219,6 +265,27 @@ export async function sendEmailNow(params: {
   const sender = resolveFromAddress(mode);
 
   try {
+    if (mode === 'brevo') {
+      if (!env.brevoApiKey) {
+        await recordEmailDeliveryEvent({
+          recipient,
+          templateType: params.templateType,
+          provider: 'BREVO',
+          status: 'SKIPPED_UNCONFIGURED',
+          errorMessage: 'BREVO_API_KEY not set',
+        });
+        return false;
+      }
+      await sendViaBrevo({ sender, to: recipient, subject: params.subject, html: params.html });
+      await recordEmailDeliveryEvent({
+        recipient,
+        templateType: params.templateType,
+        provider: 'BREVO',
+        status: 'SENT',
+      });
+      return true;
+    }
+
     if (mode === 'resend') {
       if (!env.resendApiKey) {
         await recordEmailDeliveryEvent({
@@ -301,4 +368,25 @@ export function sendEmailAsync(params: {
   templateType: string;
 }): void {
   void sendEmailNow(params).catch(() => undefined);
+}
+
+export async function sendEmailWithTimeout(
+  params: {
+    to: string;
+    subject: string;
+    html: string;
+    templateType: string;
+  },
+  timeoutMs = 4500
+): Promise<boolean> {
+  const sendPromise = sendEmailNow(params).catch(() => false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
+  try {
+    return await Promise.race([sendPromise, timeoutPromise]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

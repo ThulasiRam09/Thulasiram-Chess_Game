@@ -13,6 +13,7 @@ export interface ExchangeEntry {
   isNewUser: boolean;
   authMethod: 'google';
   onboardingMessage: string;
+  emailSent: boolean;
   createdAt: number;
 }
 

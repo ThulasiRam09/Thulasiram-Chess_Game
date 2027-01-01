@@ -13,6 +13,7 @@ interface OAuthExchangeResult {
   authMethod: 'google';
   onboardingMessage?: string;
   emailConfigured?: boolean;
+  emailSent?: boolean;
 }
 
 // Deduplicates single-use OAuth code exchanges across React 18 StrictMode double-mounts.
@@ -68,6 +69,7 @@ export const OAuthCallbackPage: React.FC = () => {
             onboardingMessage: res.onboardingMessage,
             authMethod: res.authMethod,
             emailConfigured: res.emailConfigured,
+            emailSent: res.emailSent,
           },
         });
       })
