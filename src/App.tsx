@@ -36,6 +36,7 @@ export function App() {
                   <main className="flex-1">
                     <Routes>
                       <Route path="/" element={<HomePage />} />
+                      <Route path="/dashboard" element={<HomePage />} />
                       <Route path="/play" element={<PlayPage />} />
                       <Route path="/play/computer" element={<ComputerGamePage />} />
                       <Route path="/play/friend" element={<FriendGamePage />} />

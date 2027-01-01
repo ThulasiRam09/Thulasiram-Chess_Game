@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Check, Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
@@ -11,8 +11,15 @@ import { AVATAR_PRESETS } from '../../utils/chessHelpers';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const { register, isAuthenticated } = useAuth();
   const { showToast } = useToast();
+  const justSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (isAuthenticated && !justSubmittedRef.current) {
+      navigate('/', { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -92,6 +99,7 @@ export const RegisterPage: React.FC = () => {
     }
 
     setSubmitting(true);
+    justSubmittedRef.current = true;
     try {
       const res = await register({
         fullName: cleanName,
@@ -105,7 +113,8 @@ export const RegisterPage: React.FC = () => {
         'success',
         res.onboardingMessage
       );
-      navigate('/profile', {
+      navigate('/', {
+        replace: true,
         state: {
           onboarding: true,
           onboardingMessage: res.onboardingMessage,
@@ -115,6 +124,7 @@ export const RegisterPage: React.FC = () => {
         },
       });
     } catch (err) {
+      justSubmittedRef.current = false;
       setError(err instanceof Error ? err.message : 'Unable to create account.');
     } finally {
       setSubmitting(false);

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -7,16 +7,23 @@ import {
   Bot,
   ChevronRight,
   Crown,
+  Flame,
   Gamepad2,
+  Percent,
   ShieldCheck,
   Sparkles,
+  Swords,
   Trophy,
+  User,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { GlassCard } from '../../components/GlassCard/GlassCard';
 import { GlassButton } from '../../components/Buttons/GlassButton';
 import { ChessPieceSvg } from '../../components/ChessBoard/ChessPieceSvg';
+import { UserAvatar } from '../../components/Avatar/UserAvatar';
+import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import type { PlatformStats } from '../../types/chess';
 
@@ -35,7 +42,19 @@ const PREVIEW_BOARD: Array<{ type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'; color: 'w'
   null, { type: 'r', color: 'w' }, { type: 'k', color: 'w' }, null,
 ];
 
+interface OnboardingLocationState {
+  onboarding?: boolean;
+  onboardingMessage?: string;
+  authMethod?: string;
+  emailSent?: boolean;
+}
+
 export const HomePage: React.FC = () => {
+  const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
+  const onboardingState = (location.state as OnboardingLocationState | null) || null;
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+
   const [stats, setStats] = useState<PlatformStats>({
     totalGamesPlayed: 0,
     activePlayers: 1,
@@ -116,6 +135,272 @@ export const HomePage: React.FC = () => {
     },
   ];
 
+  const renderArenaFeaturesAndTelemetry = () => (
+    <>
+      {/* Feature Cards Section */}
+      <section id="features" className={isAuthenticated ? 'py-8 sm:py-10' : 'py-12 sm:py-16'}>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">
+              {isAuthenticated ? 'Quick Launch Arena' : 'Built for Every Kind of Player'}
+            </h2>
+            <p className="text-sm sm:text-base text-slate-400 mt-1">
+              Train against an adaptive engine, challenge friends online, or study tactics.
+            </p>
+          </div>
+          <Link
+            to="/play"
+            className="text-sm font-semibold text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1"
+          >
+            Jump into a match <ChevronRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-6">
+          {features.map((feat, idx) => {
+            const Icon = feat.icon;
+            return (
+              <motion.div
+                key={feat.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.5, delay: idx * 0.08 }}
+              >
+                <Link to={feat.to} className="block h-full group">
+                  <GlassCard hoverable doubleBezel className="h-full">
+                    <div className="flex flex-col h-full justify-between space-y-5">
+                      <div className="space-y-4">
+                        <div
+                          className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${feat.glow} border border-white/15 flex items-center justify-center`}
+                        >
+                          <Icon className="w-6 h-6" />
+                        </div>
+                        <h3 className="text-xl font-bold text-white group-hover:text-cyan-200 transition-colors">
+                          {feat.title}
+                        </h3>
+                        <p className="text-sm text-slate-300 leading-relaxed">
+                          {feat.description}
+                        </p>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-300 group-hover:translate-x-1 transition-transform">
+                        <span>{feat.cta}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </div>
+                    </div>
+                  </GlassCard>
+                </Link>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Live Arena Statistics */}
+      <section className="pt-8">
+        <GlassCard className="p-6 sm:p-8 border border-white/12">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold text-white">Arena Telemetry</h2>
+              <p className="text-xs sm:text-sm text-slate-400">
+                Real-time statistics recorded by Chess Arena servers
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-medium text-emerald-300 self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Live Server Metrics
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {statItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.label}
+                  className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 sm:p-5 flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">{item.label}</span>
+                    <Icon className={`w-4 h-4 ${item.color}`} />
+                  </div>
+                  <span className="text-2xl sm:text-3xl font-bold font-mono text-white">
+                    {item.value}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </GlassCard>
+      </section>
+    </>
+  );
+
+  // Authenticated Player Dashboard
+  if (isAuthenticated && user) {
+    const personalStats = [
+      {
+        label: 'ELO Rating',
+        value: user.rating.toLocaleString(),
+        sub: 'Current competitive rating',
+        icon: Crown,
+        color: 'text-cyan-300',
+      },
+      {
+        label: 'Total Matches',
+        value: user.stats.totalGames.toLocaleString(),
+        sub: `${user.stats.wins}W · ${user.stats.losses}L · ${user.stats.draws}D`,
+        icon: Gamepad2,
+        color: 'text-violet-300',
+      },
+      {
+        label: 'Wins / Win Rate',
+        value: `${user.stats.wins} (${user.stats.winPercentage}%)`,
+        sub: 'Across ranked games',
+        icon: Percent,
+        color: 'text-emerald-300',
+      },
+      {
+        label: 'Best Win Streak',
+        value: user.bestStreak.toLocaleString(),
+        sub: `Current streak: ${user.currentStreak}`,
+        icon: Flame,
+        color: 'text-amber-300',
+      },
+    ];
+
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-20 space-y-6">
+        {/* Dismissible Onboarding Banner */}
+        {onboardingState?.onboarding && !onboardingDismissed && (
+          <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }}>
+            <GlassCard className="p-5 sm:p-6 border border-cyan-400/35 bg-gradient-to-r from-violet-500/15 via-slate-900/60 to-cyan-500/15 relative">
+              <button
+                type="button"
+                onClick={() => setOnboardingDismissed(true)}
+                aria-label="Dismiss welcome banner"
+                className="absolute top-3.5 right-3.5 p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-slate-300 hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="space-y-1.5 pr-8">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-[11px] font-semibold text-cyan-200">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>
+                    {onboardingState.authMethod === 'google'
+                      ? 'Connected with Google'
+                      : 'Welcome to Chess Arena'}
+                  </span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-white">
+                  You&apos;re all set, {user.username}!
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                  {onboardingState.onboardingMessage ||
+                    'Your account is ready — customize your board, challenge Stockfish AI, or invite friends to a match.'}
+                </p>
+                {onboardingState.emailSent && (
+                  <p className="text-[11px] text-cyan-300/90">
+                    We sent a welcome onboarding email to {user.email}.
+                  </p>
+                )}
+              </div>
+            </GlassCard>
+          </motion.div>
+        )}
+
+        {/* Player Dashboard Hero Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
+        >
+          <GlassCard doubleBezel>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="flex items-center gap-4 sm:gap-5">
+                <UserAvatar
+                  src={user.profilePicture}
+                  alt={user.username}
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl shadow-[0_0_28px_rgba(139,92,246,0.35)]"
+                  textClassName="text-3xl sm:text-4xl"
+                />
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-xs font-mono font-bold text-cyan-200">
+                      <Crown className="w-3.5 h-3.5" />
+                      {user.rating} ELO
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-xs font-mono font-bold text-amber-200">
+                      <Flame className="w-3.5 h-3.5" />
+                      {user.currentStreak} streak
+                    </span>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-bold text-white truncate">
+                    {onboardingState?.onboarding
+                      ? `Welcome aboard, ${user.username}!`
+                      : `Welcome back, ${user.username}!`}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
+                    Ready for your next match? Jump straight into Stockfish AI, create a private friend room, or check your profile and match replays.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <Link to="/play/computer">
+                  <GlassButton variant="primary" size="md" icon={<Swords className="w-4 h-4" />}>
+                    Play vs AI
+                  </GlassButton>
+                </Link>
+                <Link to="/play/friend">
+                  <GlassButton variant="secondary" size="md" icon={<Users className="w-4 h-4" />}>
+                    Play with Friend
+                  </GlassButton>
+                </Link>
+                <Link to="/profile">
+                  <GlassButton variant="ghost" size="md" icon={<User className="w-4 h-4" />}>
+                    My Profile
+                  </GlassButton>
+                </Link>
+              </div>
+            </div>
+          </GlassCard>
+        </motion.div>
+
+        {/* Personal Performance Stats Grid */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {personalStats.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <motion.div
+                key={item.label}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: idx * 0.05 }}
+              >
+                <GlassCard className="p-4 sm:p-5 border border-white/10 h-full flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-400">{item.label}</span>
+                    <Icon className={`w-4 h-4 shrink-0 ${item.color}`} />
+                  </div>
+                  <div>
+                    <span className="text-xl sm:text-2xl font-bold font-mono text-white block">
+                      {item.value}
+                    </span>
+                    <span className="text-[11px] text-slate-400">{item.sub}</span>
+                  </div>
+                </GlassCard>
+              </motion.div>
+            );
+          })}
+        </section>
+
+        {renderArenaFeaturesAndTelemetry()}
+      </div>
+    );
+  }
+
+  // Guest Landing View
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
       {/* Hero Section */}
@@ -257,102 +542,7 @@ export const HomePage: React.FC = () => {
         </motion.div>
       </section>
 
-      {/* Feature Cards Section */}
-      <section id="features" className="py-12 sm:py-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white">
-              Built for Every Kind of Player
-            </h2>
-            <p className="text-sm sm:text-base text-slate-400 mt-1">
-              Train against an adaptive engine, challenge friends online, or study tactics.
-            </p>
-          </div>
-          <Link
-            to="/play"
-            className="text-sm font-semibold text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1"
-          >
-            Jump into a match <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-6">
-          {features.map((feat, idx) => {
-            const Icon = feat.icon;
-            return (
-              <motion.div
-                key={feat.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.5, delay: idx * 0.08 }}
-              >
-                <Link to={feat.to} className="block h-full group">
-                  <GlassCard hoverable doubleBezel className="h-full">
-                    <div className="flex flex-col h-full justify-between space-y-5">
-                      <div className="space-y-4">
-                        <div
-                          className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${feat.glow} border border-white/15 flex items-center justify-center`}
-                        >
-                          <Icon className="w-6 h-6" />
-                        </div>
-                        <h3 className="text-xl font-bold text-white group-hover:text-cyan-200 transition-colors">
-                          {feat.title}
-                        </h3>
-                        <p className="text-sm text-slate-300 leading-relaxed">
-                          {feat.description}
-                        </p>
-                      </div>
-                      <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-300 group-hover:translate-x-1 transition-transform">
-                        <span>{feat.cta}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </div>
-                    </div>
-                  </GlassCard>
-                </Link>
-              </motion.div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Live Arena Statistics */}
-      <section className="pt-8">
-        <GlassCard className="p-6 sm:p-8 border border-white/12">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white">Arena Telemetry</h2>
-              <p className="text-xs sm:text-sm text-slate-400">
-                Real-time statistics recorded by Chess Arena servers
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-medium text-emerald-300 self-start sm:self-auto">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              Live Server Metrics
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {statItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.label}
-                  className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 sm:p-5 flex flex-col gap-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">{item.label}</span>
-                    <Icon className={`w-4 h-4 ${item.color}`} />
-                  </div>
-                  <span className="text-2xl sm:text-3xl font-bold font-mono text-white">
-                    {item.value}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </GlassCard>
-      </section>
+      {renderArenaFeaturesAndTelemetry()}
     </div>
   );
 };

@@ -62,7 +62,7 @@ export const OAuthCallbackPage: React.FC = () => {
           'success',
           res.onboardingMessage
         );
-        navigate('/profile', {
+        navigate('/', {
           replace: true,
           state: {
             onboarding: res.isNewUser,

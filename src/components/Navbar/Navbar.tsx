@@ -69,6 +69,7 @@ export const Navbar: React.FC = () => {
         <div className="hidden md:flex items-center gap-1.5 bg-white/[0.04] border border-white/10 rounded-full p-1">
           {NAV_LINKS.map((item) => {
             const Icon = item.icon;
+            const displayLabel = item.to === '/' && isAuthenticated ? 'Dashboard' : item.label;
             return (
               <NavLink
                 key={item.to}
@@ -84,7 +85,7 @@ export const Navbar: React.FC = () => {
                 }
               >
                 <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
+                <span>{displayLabel}</span>
               </NavLink>
             );
           })}
@@ -188,6 +189,7 @@ export const Navbar: React.FC = () => {
           >
             {NAV_LINKS.map((item) => {
               const Icon = item.icon;
+              const displayLabel = item.to === '/' && isAuthenticated ? 'Dashboard' : item.label;
               return (
                 <NavLink
                   key={item.to}
@@ -206,7 +208,7 @@ export const Navbar: React.FC = () => {
                   }
                 >
                   <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
+                  <span>{displayLabel}</span>
                 </NavLink>
               );
             })}

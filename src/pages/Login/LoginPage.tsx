@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, LogIn, Mail, Sparkles, X } from 'lucide-react';
@@ -34,8 +34,15 @@ function getOAuthErrorMessage(code: string): string {
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const { showToast } = useToast();
+  const justSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (isAuthenticated && !justSubmittedRef.current) {
+      navigate('/', { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const [identifier, setIdentifier] = useState(
     () => localStorage.getItem('chess_arena_remember_user') || ''
@@ -89,6 +96,7 @@ export const LoginPage: React.FC = () => {
     }
 
     setSubmitting(true);
+    justSubmittedRef.current = true;
     try {
       const user = await login(clean, password, rememberMe);
       if (rememberMe) {
@@ -97,8 +105,9 @@ export const LoginPage: React.FC = () => {
         localStorage.removeItem('chess_arena_remember_user');
       }
       showToast(`Welcome back, ${user.username}!`, 'success');
-      navigate('/profile');
+      navigate('/', { replace: true });
     } catch (err) {
+      justSubmittedRef.current = false;
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {
       setSubmitting(false);
